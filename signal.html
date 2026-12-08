@@ -51,15 +51,15 @@ Regel: 5G på 3500 MHz mister mest bag en væg – en mast 300 m væk bag en væ
 const $=i=>document.getElementById(i);
 const MHz={L700:700,L1800:1800,L2600:2600,N700:700,N3500:3500};
 const PEN={700:[0,3,10,18],1800:[0,5,14,26],2600:[0,6,17,30],3500:[0,8,22,38]};
-const MAX={L:{d:119,u:20},N:{d:287,u:36}};
+const MAXK={L700:{d:80,u:15},L1800:{d:119,u:20},L2600:{d:119,u:20},N700:{d:80,u:15},N3500:{d:287,u:36}};
+function rate(k,L){const q=Math.max(0,Math.min(1,(128-L)/(128-92)));return{q,d:MAXK[k].d*q,u:MAXK[k].u*q}}
 function upd(){
  const d=+$("d").value,k=$("f").value,f=MHz[k],o=+$("o").value,t=k[0];
  $("dv").textContent=d.toFixed(1)+" km";
  const fs=32.44+20*Math.log10(d)+20*Math.log10(f),pen=PEN[f][o],L=fs+pen;
- const q=Math.max(0,Math.min(1,(128-L)/(128-92)));
- let dn,up,note="";
- if(t==="N"&&q<0.12){dn=MAX.L.d*Math.max(.05,q*2);up=MAX.L.u*Math.max(.05,q*2);note=" · 5G falder tilbage til 4G"}
- else{dn=MAX[t].d*q;up=MAX[t].u*q}
+ let r=rate(k,L),note="";
+ if(k==="N3500"){const L2=32.44+20*Math.log10(d)+20*Math.log10(1800)+PEN[1800][o],a=rate("L1800",L2);if(a.d>r.d){r=a;note=" · 5G for svag, falder tilbage til 4G (1800 MHz)"}}
+ const q=r.q,dn=r.d,up=r.u;
  const cls=q>.66?"g":q>.33?"y":"r";
  $("L").textContent=L.toFixed(0)+" dB";$("L").className=cls;
  $("Ld").textContent="fri-rum "+fs.toFixed(0)+" + forhindring "+pen+note;
