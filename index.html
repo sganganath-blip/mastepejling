@@ -45,6 +45,7 @@ footer a{color:var(--acc)}
 .tw{width:26px;height:26px;border-radius:50%;background:var(--c);color:#06121f;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px #0009;font-size:12px}
 .me{width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid #ef4444;box-shadow:0 0 0 6px #ef444455}
 #cmp{position:absolute;right:10px;top:10px;z-index:999}.card .meta.s{display:none}@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,46%)}main#map{order:1}#side{order:2;border-right:0;border-top:2px solid var(--acc);border-radius:16px 16px 0 0}header{padding:8px 10px 4px}h1{font-size:15px}.sub{display:none}.card .meta.x{display:none}#out{padding:0 8px 8px}.lbl{font-size:11px;padding:1px 5px}}
+#loc.live{background:#16a34a;color:#fff}
 </style>
 </head>
 <body>
@@ -94,7 +95,7 @@ function nearest(lat,lon){
   return res;
 }
 
-function pick(lat,lon,label){
+function pick(lat,lon,label,live){
   here={lat,lon,label};
   layer.clearLayers();
   const res=nearest(lat,lon);
@@ -117,7 +118,7 @@ function pick(lat,lon,label){
   });
   out.innerHTML=h;
   out.querySelectorAll(".card").forEach(e=>e.onclick=()=>{const r=res[+e.dataset.i];map.fitBounds([[lat,lon],[r.t[0],r.t[1]]],{padding:[70,70],maxZoom:17})});
-  if(pts.length>1)map.fitBounds(pts,{padding:[60,60],maxZoom:16});else map.setView([lat,lon],12);
+  if(!live||!fitted){if(pts.length>1)map.fitBounds(pts,{padding:[60,60],maxZoom:16});else map.setView([lat,lon],12);if(live)fitted=true}
   history.replaceState(null,"","#"+lat.toFixed(6)+","+lon.toFixed(6));
 }
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
@@ -140,10 +141,22 @@ async function find(){
 }
 document.getElementById("go").onclick=find;
 document.getElementById("q").onkeydown=e=>{if(e.key==="Enter")find()};
-document.getElementById("loc").onclick=()=>{
-  if(!navigator.geolocation){alert("Din browser kan ikke finde din position.");return}
-  navigator.geolocation.getCurrentPosition(p=>pick(p.coords.latitude,p.coords.longitude,"Min position"),()=>alert("Positionen blev afvist eller kunne ikke findes."),{enableHighAccuracy:true,timeout:10000});
-};
+let fitted=false,wid=null,lastP=null;
+const locB=document.getElementById("loc");
+function stopLive(){if(wid!=null)navigator.geolocation.clearWatch(wid);wid=null;fitted=false;locB.classList.remove("live")}
+function startLive(quiet){
+  if(!navigator.geolocation){if(!quiet)alert("Din browser kan ikke finde din position.");return}
+  fitted=false;locB.classList.add("live");
+  wid=navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;
+    if(lastP&&Math.abs(c.latitude-lastP[0])<0.00005&&Math.abs(c.longitude-lastP[1])<0.00005)return;
+    lastP=[c.latitude,c.longitude];
+    pick(c.latitude,c.longitude,"Min position (live ±"+Math.round(c.accuracy)+" m)",true);
+  },()=>{stopLive();if(!quiet)alert("Positionen blev afvist eller kunne ikke findes.")},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+locB.onclick=()=>{if(wid!=null){stopLive()}else{lastP=null;startLive(false)}};
+map.on("dragstart",()=>{fitted=true});
+if(navigator.permissions&&navigator.permissions.query&&!location.hash)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state!=="denied")startLive(true)}).catch(()=>{});
 let head=null;
 function applyHead(){document.querySelectorAll(".dl").forEach(s=>{const g=s.querySelector("g");const b=parseFloat(s.dataset.b);g.setAttribute("transform","rotate("+(head==null?b:(b-head+360)%360)+")");const n=s.querySelector("text");n.setAttribute("transform",head==null?"":"rotate("+(-head)+" 0 -18)")})}
 const cmp=document.getElementById("cmp");
