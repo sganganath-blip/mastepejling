@@ -65,7 +65,7 @@ footer a{color:var(--acc)}
 <script src="towers.js"></script>
 <script>
 const TW=window.TOWERS||[];
-const CAR=[{n:"3 (Hi3G)",c:"#ea580c"},{n:"TDC",c:"#1e40af"},{n:"Telia / Telenor",c:"#7e22ce"}];
+const CAR=[{n:"3 (Hi3G)",c:"#ea580c",l:"#fb923c"},{n:"TDC",c:"#1e40af",l:"#60a5fa"},{n:"Telia / Telenor",c:"#7e22ce",l:"#c084fc"}];
 const on=[true,true,true];
 const RAD=Math.PI/180,R=6371008.8;
 const CARD=["N","NNØ","NØ","ØNØ","Ø","ØSØ","SØ","SSØ","S","SSV","SV","VSV","V","VNV","NV","NNV"];
@@ -113,7 +113,7 @@ function pick(lat,lon,label){
     mk.bindPopup(`<b>${CAR[r.k].n}</b><br>${esc(t[7])}<br>Mast ${esc(t[8])}`);
     const tech=[t[3]?"4G":"",t[4]?"5G":""].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join("");
     const bands=[...new Set([...t[5],...t[6]])].sort((a,b)=>a-b).map(x=>`<span class="tag">${x} MHz</span>`).join("");
-    h+=`<div class="card" style="--c:${c}" data-i="${n}"><div>${dial(r.b,c)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.i?"nr. 2":"nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
+    h+=`<div class="card" style="--c:${CAR[r.k].l}" data-i="${n}"><div>${dial(r.b,CAR[r.k].l)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.i?"nr. 2":"nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
   });
   out.innerHTML=h;
   out.querySelectorAll(".card").forEach(e=>e.onclick=()=>{const r=res[+e.dataset.i];map.fitBounds([[lat,lon],[r.t[0],r.t[1]]],{padding:[70,70],maxZoom:17})});
@@ -125,7 +125,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","
 map.on("click",e=>{if(e.latlng.lat<54||e.latlng.lat>58||e.latlng.lng<7||e.latlng.lng>16)return;pick(e.latlng.lat,e.latlng.lng,"")});
 
 const chips=document.getElementById("chips");
-CAR.forEach((c,k)=>{const e=document.createElement("div");e.className="chip";e.innerHTML=`<i style="background:${c.c}"></i>${c.n}`;e.onclick=()=>{on[k]=!on[k];e.classList.toggle("off",!on[k]);if(here)pick(here.lat,here.lon,here.label)};chips.appendChild(e)});
+CAR.forEach((c,k)=>{const e=document.createElement("div");e.className="chip";e.innerHTML=`<i style="background:${c.l}"></i>${c.n}`;e.onclick=()=>{on[k]=!on[k];e.classList.toggle("off",!on[k]);if(here)pick(here.lat,here.lon,here.label)};chips.appendChild(e)});
 
 async function find(){
   const v=document.getElementById("q").value.trim();if(!v)return;
