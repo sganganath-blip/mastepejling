@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starlink over Danmark – retning og vinkel</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1220;--card:#121c2f;--line:#22304a;--tx:#e6edf7;--mut:#8ea0bd;--acc:#38bdf8}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+#app{display:grid;grid-template-columns:380px 1fr;height:100%}
+#side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:linear-gradient(180deg,#0e182b,#0b1220)}
+header{padding:12px 14px 8px}
+h1{margin:0 0 2px;font-size:17px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:12.5px}.sub a{color:#60a5fa}
+.search{display:flex;gap:6px;margin-top:10px}
+.search input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a1424;color:var(--tx);font-size:16px}
+button{cursor:pointer;border:1px solid var(--line);background:#16243d;color:var(--tx);border-radius:10px;padding:9px 12px;font-size:14px;min-height:42px}
+button.p{background:var(--acc);color:#04202e;border-color:transparent;font-weight:600}
+#out{flex:1;overflow:auto;padding:0 14px 10px;min-height:0}
+.box{margin:6px 0;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px}
+.box b{color:var(--acc)}
+.big{font-size:22px;font-weight:700}.big small{font-size:13px;font-weight:500;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500}
+.warn{color:#fbbf24}
+svg text{fill:#8ea0bd;font-size:11px}
+footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px}
+#map{height:100%;background:#0a1424}
+.me{width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid #ef4444;box-shadow:0 0 0 6px #ef444455}
+@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,52%)}#map{order:1}#side{order:2;border-right:0;border-top:2px solid var(--acc);border-radius:16px 16px 0 0}.sub{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+<header>
+<h1>Starlink <span>over Danmark</span></h1>
+<div class="sub">Klik på kortet, eller søg en adresse, for at se hvilken vej og i hvilken vinkel satellitterne står. <a href="index.html">← Mastepejling</a></div>
+<div class="search"><input id="q" placeholder="Adresse eller koordinat" autocomplete="off"><button class="p" id="go">Find</button><button id="loc" title="Min position">⌖</button></div>
+</header>
+<div id="out"></div>
+<footer id="foot">Henter banedata…</footer>
+</aside>
+<main id="map"></main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib/satellite.min.js"></script>
+<script>
+const MINEL=25,RAD=Math.PI/180,DEG=180/Math.PI;
+const SEC=["N","NØ","Ø","SØ","S","SV","V","NV"];
+const map=L.map("map",{zoomControl:true}).setView([56,10.5],7);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+let obs={lat:55.68,lon:12.57,label:"København (standard)"};
+let meM=L.marker([obs.lat,obs.lon],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map);
+const satLayer=L.layerGroup().addTo(map),lineLayer=L.layerGroup().addTo(map);
+let sats=[],epochInfo="";
+
+function parseTLE(t){
+  const ln=t.split(/\r?\n/).map(s=>s.trimEnd()).filter(Boolean),o=[];
+  for(let i=0;i+2<ln.length;i+=3){
+    if(!ln[i+1].startsWith("1 ")||!ln[i+2].startsWith("2 "))continue;
+    try{const r=satellite.twoline2satrec(ln[i+1],ln[i+2]);if(r.error===0)o.push({n:ln[i].trim(),r})}catch(e){}
+  }
+  return o;
+}
+function epochDate(r){const y=r.epochyr<57?2000+r.epochyr:1900+r.epochyr;return new Date(Date.UTC(y,0,1)+(r.epochdays-1)*864e5)}
+
+function compute(now){
+  const gm=satellite.gstime(now),og={latitude:obs.lat*RAD,longitude:obs.lon*RAD,height:0.02},res=[];
+  for(const s of sats){
+    const pv=satellite.propagate(s.r,now);
+    if(!pv||!pv.position)continue;
+    const gd=satellite.eciToGeodetic(pv.position,gm);
+    const la=satellite.ecfToLookAngles(og,satellite.eciToEcf(pv.position,gm));
+    res.push({n:s.n,lat:gd.latitude*DEG,lon:gd.longitude*DEG,alt:gd.height,az:la.azimuth*DEG,el:la.elevation*DEG,rng:la.rangeSat});
+  }
+  return res;
+}
+
+function sky(list){
+  const S=230,c=S/2,R=c-18;let g=`<svg viewBox="0 0 ${S} ${S}" width="100%" style="max-width:260px;display:block;margin:0 auto">`;
+  for(const e of [0,30,60])g+=`<circle cx="${c}" cy="${c}" r="${R*(90-e)/90}" fill="none" stroke="#22304a"/>`;
+  g+=`<circle cx="${c}" cy="${c}" r="${R*(90-MINEL)/90}" fill="#38bdf810" stroke="#38bdf8" stroke-dasharray="3 3"/>`;
+  g+=`<line x1="${c}" y1="${c-R}" x2="${c}" y2="${c+R}" stroke="#22304a"/><line x1="${c-R}" y1="${c}" x2="${c+R}" y2="${c}" stroke="#22304a"/>`;
+  g+=`<text x="${c}" y="11" text-anchor="middle">N</text><text x="${c}" y="${S-3}" text-anchor="middle">S</text><text x="3" y="${c+4}">V</text><text x="${S-4}" y="${c+4}" text-anchor="end">Ø</text>`;
+  for(const s of list){const r=R*(90-s.el)/90,a=s.az*RAD,x=c+r*Math.sin(a),y=c-r*Math.cos(a);
+    g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.el>=MINEL?3.2:2}" fill="${s.el>=MINEL?"#22c55e":"#64748b"}"/>`}
+  return g+"</svg>";
+}
+
+function render(){
+  const now=new Date(),all=compute(now),vis=all.filter(s=>s.el>0),use=vis.filter(s=>s.el>=MINEL).sort((a,b)=>b.el-a.el);
+  satLayer.clearLayers();lineLayer.clearLayers();
+  for(const s of all){if(s.lat<50||s.lat>62||s.lon<2||s.lon>20)continue;
+    L.circleMarker([s.lat,s.lon],{radius:s.el>=MINEL?4:2.5,color:s.el>=MINEL?"#22c55e":"#64748b",weight:1,fillOpacity:.8}).bindTooltip(`${s.n}<br>retning ${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}, vinkel ${s.el.toFixed(0)}°`).addTo(satLayer)}
+  use.slice(0,3).forEach((s,i)=>L.polyline([[obs.lat,obs.lon],[s.lat,s.lon]],{color:"#22c55e",weight:2,dashArray:"4 4"}).addTo(lineLayer).bindTooltip(String(i+1),{permanent:true,direction:"center",className:""}));
+  const cnt=new Array(8).fill(0);use.forEach(s=>cnt[Math.round(s.az/45)%8]++);
+  const rng=use.length?`${Math.min(...use.map(s=>s.el)).toFixed(0)}°–${Math.max(...use.map(s=>s.el)).toFixed(0)}°`:"–";
+  const maxc=Math.max(1,...cnt);
+  let h=`<div class="box"><b>${obs.label||obs.lat.toFixed(4)+", "+obs.lon.toFixed(4)}</b><br><span style="color:var(--mut)">${obs.lat.toFixed(4)}, ${obs.lon.toFixed(4)} · ${now.toLocaleTimeString("da-DK")}</span></div>`;
+  h+=`<div class="box"><div class="big">${use.length} <small>satellitter over ${MINEL}° (brugbare)</small></div><div style="color:var(--mut)">${vis.length} over horisonten i alt · vinkelområde ${rng}</div></div>`;
+  h+=`<div class="box">${sky(vis)}<div style="text-align:center;color:var(--mut);font-size:11.5px">Himlen set nedefra. Midten = lige op, kanten = horisonten. Grøn = over ${MINEL}°.</div></div>`;
+  h+=`<div class="box"><b>Retning (brugbare)</b><table><tr>${SEC.map((n,i)=>`<th style="text-align:center">${n}</th>`).join("")}</tr><tr>${cnt.map(v=>`<td style="text-align:center;background:rgba(56,189,248,${(v/maxc*.5).toFixed(2)})">${v}</td>`).join("")}</tr></table></div>`;
+  h+=`<div class="box"><b>Højeste 8</b><table><tr><th>Sat.</th><th>Retning</th><th>Vinkel</th><th>Afstand</th><th>Højde</th></tr>${use.slice(0,8).map(s=>`<tr><td>${s.n.replace("STARLINK-","")}</td><td>${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}</td><td>${s.el.toFixed(0)}°</td><td>${s.rng.toFixed(0)} km</td><td>${s.alt.toFixed(0)} km</td></tr>`).join("")||'<tr><td colspan="5">Ingen over '+MINEL+'° lige nu</td></tr>'}</table></div>`;
+  h+=`<div class="box" style="color:var(--mut)">Det er satellitternes <b>placering</b> beregnet ud fra offentlige banedata (CelesTrak). Det viser <b>ikke</b>, hvilken satellit en given skål bruger, eller om der er frit udsyn – træer og bygninger i den retning kan blokere. Nøjagtighed: typisk få km på satellittens position, dårligere jo ældre banedata er. Kun Starlink-satellitter i banefilen er med; satellitter mærket [DTC] er til direkte kontakt med mobiltelefoner, ikke til skåle.</div>`;
+  document.getElementById("out").innerHTML=h;
+}
+
+function pick(lat,lon,label){obs={lat,lon,label:label||""};meM.setLatLng([lat,lon]);if(sats.length)render()}
+map.on("click",e=>pick(e.latlng.lat,e.latlng.lng,""));
+async function find(){
+  const v=document.getElementById("q").value.trim();if(!v)return;
+  const m=v.match(/^\s*(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)\s*$/);
+  if(m){const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));pick(a,b,"");map.setView([a,b],8);return}
+  try{
+    const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=dk&q="+encodeURIComponent(v));
+    const j=await r.json();
+    if(!j.length){alert("Adressen blev ikke fundet. Klik på kortet i stedet.");return}
+    const a=parseFloat(j[0].lat),b=parseFloat(j[0].lon);pick(a,b,j[0].display_name.split(",").slice(0,3).join(","));map.setView([a,b],8);
+  }catch(e){alert("Adressesøgningen er ikke tilgængelig lige nu. Klik på kortet i stedet.")}
+}
+document.getElementById("go").onclick=find;
+document.getElementById("q").onkeydown=e=>{if(e.key==="Enter")find()};
+document.getElementById("loc").onclick=()=>{
+  if(!navigator.geolocation){alert("Din browser kan ikke finde din position.");return}
+  navigator.geolocation.getCurrentPosition(p=>{pick(p.coords.latitude,p.coords.longitude,"Min position");map.setView([p.coords.latitude,p.coords.longitude],8)},()=>alert("Positionen blev ikke delt."),{enableHighAccuracy:true,timeout:15000});
+};
+
+fetch("starlink.tle?x="+Date.now()).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+  sats=parseTLE(t);if(!sats.length)throw 0;
+  const ep=sats.map(s=>epochDate(s.r).getTime()).sort((a,b)=>a-b),med=new Date(ep[ep.length>>1]),age=(Date.now()-med)/36e5;
+  document.getElementById("foot").innerHTML=`${sats.length} satellitter · banedata fra ca. ${med.toLocaleString("da-DK")} (${age.toFixed(0)} t gammel)`+(age>72?' <span class="warn">– forældet, positionerne kan være upræcise</span>':"");
+  render();setInterval(render,3000);
+}).catch(()=>{document.getElementById("foot").textContent="Banedata kunne ikke hentes.";document.getElementById("out").innerHTML='<div class="box warn">Banedata er ikke tilgængelige lige nu.</div>'});
+</script>
+</body>
+</html>
