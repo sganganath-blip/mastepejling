@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mastepejling – retning og afstand til nærmeste master</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b1220;--card:#121c2f;--line:#22304a;--tx:#e6edf7;--mut:#8ea0bd;--acc:#38bdf8}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+#app{display:grid;grid-template-columns:360px 1fr;height:100%}
+#side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:linear-gradient(180deg,#0e182b,#0b1220)}
+header{padding:12px 14px 8px}
+h1{margin:0 0 2px;font-size:17px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:12.5px}
+.search{display:flex;gap:6px;margin-top:12px}
+.search input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a1424;color:var(--tx);font-size:16px}
+.search input:focus{outline:2px solid var(--acc);border-color:transparent}
+button{cursor:pointer;border:1px solid var(--line);background:#16243d;color:var(--tx);border-radius:10px;padding:9px 12px;font-size:14px;min-height:42px}
+button:hover{background:#1c2f52}
+button.p{background:var(--acc);color:#04202e;border-color:transparent;font-weight:600}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+.chip{display:flex;align-items:center;gap:6px;padding:7px 11px;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:#0a1424;cursor:pointer;font-size:12.5px;user-select:none}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.38}
+#out{flex:1;overflow:auto;padding:0 14px 14px;min-height:0}
+.hint{margin:6px 4px;padding:14px;border:1px dashed var(--line);border-radius:14px;color:var(--mut);text-align:center}
+.hint b{color:var(--tx)}
+.pt{margin:4px 4px 10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px}
+.pt b{color:var(--acc)}
+.card{display:grid;grid-template-columns:60px 1fr;gap:10px;align-items:center;margin:0 0 7px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;cursor:pointer}
+.card:hover{background:#17243c}
+.card h3{margin:0;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.card h3 em{font-style:normal;color:var(--mut);font-weight:400;font-size:12px}
+.big{font-size:19px;font-weight:700;line-height:1.15;margin:2px 0}
+.big small{font-size:13px;font-weight:500;color:var(--mut)}
+.meta{color:var(--mut);font-size:12px}
+.tag{display:inline-block;margin:3px 4px 0 0;padding:1px 7px;border-radius:6px;background:#0a1424;border:1px solid var(--line);font-size:11px;color:#b8c6de}
+footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px}footer summary{cursor:pointer;padding:4px 0}
+footer a{color:var(--acc)}
+#map{height:100%;background:#0a1424}
+.lbl{background:var(--bg);color:var(--tx);border:1px solid var(--c);border-radius:8px;padding:2px 7px;font-weight:600;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px #0008}
+.tw{width:26px;height:26px;border-radius:50%;background:var(--c);color:#06121f;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px #0009;font-size:12px}
+.me{width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid #ef4444;box-shadow:0 0 0 6px #ef444455}
+#cmp{position:absolute;right:10px;top:10px;z-index:999}.card .meta.s{display:none}@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,46%)}main#map{order:1}#side{order:2;border-right:0;border-top:2px solid var(--acc);border-radius:16px 16px 0 0}header{padding:8px 10px 4px}h1{font-size:15px}.sub{display:none}.card .meta.x{display:none}#out{padding:0 8px 8px}.lbl{font-size:11px;padding:1px 5px}}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+<header>
+<h1>Mastepejling <span>· retning og afstand</span></h1>
+<div class="sub">Klik på kortet, så vises de 2 nærmeste master pr. selskab med kompasretning og afstand.</div>
+<div class="search"><input id="q" placeholder="Adresse eller koordinat, fx Nyby 6, Dragør" autocomplete="off"><button class="p" id="go">Find</button><button id="loc" title="Min position">⌖</button><button id="cmp" style="display:none" title="Kompas">🧭</button></div>
+<div class="chips" id="chips"></div>
+</header>
+<div id="out"><div class="hint"><b>Ingen master vises endnu.</b><br>Klik et sted på kortet – eller søg en adresse – for at se de nærmeste master og hvilken vej, du skal pege.</div></div>
+<footer><details><summary>Kilde og forbehold</summary>Kilde: Mastedatabasen (eksisterende og planlagte antenner). Retning og afstand er luftlinje, regnet ud fra koordinaterne – <b>ikke</b> en garanti for fri sigtelinje (højde, terræn og bygninger kendes ikke). Retning er mod sand nord. Kort © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</details></footer>
+</aside>
+<main id="map"></main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="towers.js"></script>
+<script>
+const TW=window.TOWERS||[];
+const CAR=[{n:"3 (Hi3G)",c:"#f97316"},{n:"TDC",c:"#22d3ee"},{n:"Telia / Telenor",c:"#a3e635"}];
+const on=[true,true,true];
+const RAD=Math.PI/180,R=6371008.8;
+const CARD=["N","NNØ","NØ","ØNØ","Ø","ØSØ","SØ","SSØ","S","SSV","SV","VSV","V","VNV","NV","NNV"];
+const map=L.map("map",{zoomControl:true}).setView([56.1,10.6],7);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+let layer=L.layerGroup().addTo(map),here=null;
+
+function dist(a,b,c,d){const p=(c-a)*RAD,l=(d-b)*RAD,x=Math.sin(p/2)**2+Math.cos(a*RAD)*Math.cos(c*RAD)*Math.sin(l/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function brg(a,b,c,d){const p1=a*RAD,p2=c*RAD,dl=(d-b)*RAD;const y=Math.sin(dl)*Math.cos(p2),x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);return(Math.atan2(y,x)/RAD+360)%360}
+const fd=m=>m<1000?Math.round(m)+" m":(m/1000).toLocaleString("da-DK",{maximumFractionDigits:2})+" km";
+const card=b=>CARD[Math.round(b/22.5)%16];
+const dial=(b,c)=>`<svg viewBox="-40 -40 80 80" width="60" height="60" class="dl" data-b="${b}"><circle r="36" fill="#0a1424" stroke="#2a3b5c" stroke-width="2"/>${[0,90,180,270].map(a=>`<line x1="0" y1="-36" x2="0" y2="-30" stroke="#5b6f93" stroke-width="2" transform="rotate(${a})"/>`).join("")}<text y="-18" text-anchor="middle" font-size="10" fill="#8ea0bd" font-weight="700">N</text><g transform="rotate(${b})"><polygon points="0,-30 6,2 0,-3 -6,2" fill="${c}"/><polygon points="0,30 4,2 0,-3 -4,2" fill="#3a4a6a"/></g><circle r="3" fill="#fff"/></svg>`;
+
+function nearest(lat,lon){
+  const res=[];
+  for(let k=0;k<3;k++){
+    if(!on[k])continue;
+    const best=[];
+    for(const t of TW){
+      if(t[2]!==k)continue;
+      const d=dist(lat,lon,t[0],t[1]);
+      if(best.length<2||d<best[1].d){best.push({t,d});best.sort((x,y)=>x.d-y.d);if(best.length>2)best.pop()}
+    }
+    best.forEach((x,i)=>res.push({k,i,t:x.t,d:x.d,b:brg(lat,lon,x.t[0],x.t[1]),r:brg(x.t[0],x.t[1],lat,lon)}));
+  }
+  return res;
+}
+
+function pick(lat,lon,label){
+  here={lat,lon,label};
+  layer.clearLayers();
+  const res=nearest(lat,lon);
+  const pts=[[lat,lon]];
+  L.marker([lat,lon],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(layer);
+  const out=document.getElementById("out");
+  let h=`<div class="pt"><b>Valgt punkt</b>${label?" · "+esc(label):""}<br>${lat.toFixed(6)}, ${lon.toFixed(6)}</div>`;
+  if(!res.length)h+='<div class="hint">Ingen selskaber valgt – slå mindst ét til ovenfor.</div>';
+  res.forEach((r,n)=>{
+    const c=CAR[r.k].c,t=r.t;
+    pts.push([t[0],t[1]]);
+    L.polyline([[lat,lon],[t[0],t[1]]],{color:c,weight:3,opacity:.9,dashArray:r.i?"2 8":"10 8"}).addTo(layer);
+    const mid=[(lat+t[0])/2,(lon+t[1])/2];
+    L.marker(mid,{icon:L.divIcon({className:"",html:`<div class="lbl" style="--c:${c}">${Math.round(r.b)}° · ${fd(r.d)}</div>`,iconSize:null}),interactive:false}).addTo(layer);
+    const mk=L.marker([t[0],t[1]],{icon:L.divIcon({className:"",html:`<div class="tw" style="--c:${c}">${n+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer);
+    mk.bindPopup(`<b>${CAR[r.k].n}</b><br>${esc(t[7])}<br>Mast ${esc(t[8])}`);
+    const tech=[t[3]?"4G":"",t[4]?"5G":""].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join("");
+    const bands=[...new Set([...t[5],...t[6]])].sort((a,b)=>a-b).map(x=>`<span class="tag">${x} MHz</span>`).join("");
+    h+=`<div class="card" style="--c:${c}" data-i="${n}"><div>${dial(r.b,c)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.i?"nr. 2":"nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
+  });
+  out.innerHTML=h;
+  out.querySelectorAll(".card").forEach(e=>e.onclick=()=>{const r=res[+e.dataset.i];map.fitBounds([[lat,lon],[r.t[0],r.t[1]]],{padding:[70,70],maxZoom:17})});
+  if(pts.length>1)map.fitBounds(pts,{padding:[60,60],maxZoom:16});else map.setView([lat,lon],12);
+  history.replaceState(null,"","#"+lat.toFixed(6)+","+lon.toFixed(6));
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
+
+map.on("click",e=>{if(e.latlng.lat<54||e.latlng.lat>58||e.latlng.lng<7||e.latlng.lng>16)return;pick(e.latlng.lat,e.latlng.lng,"")});
+
+const chips=document.getElementById("chips");
+CAR.forEach((c,k)=>{const e=document.createElement("div");e.className="chip";e.innerHTML=`<i style="background:${c.c}"></i>${c.n}`;e.onclick=()=>{on[k]=!on[k];e.classList.toggle("off",!on[k]);if(here)pick(here.lat,here.lon,here.label)};chips.appendChild(e)});
+
+async function find(){
+  const v=document.getElementById("q").value.trim();if(!v)return;
+  const m=v.match(/^\s*(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)\s*$/);
+  if(m){pick(parseFloat(m[1].replace(",",".")),parseFloat(m[2].replace(",",".")),"");return}
+  try{
+    const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=dk&q="+encodeURIComponent(v));
+    const j=await r.json();
+    if(!j.length){alert("Adressen blev ikke fundet. Prøv at skrive vej, nummer og by – eller klik på kortet.");return}
+    pick(parseFloat(j[0].lat),parseFloat(j[0].lon),j[0].display_name.split(",").slice(0,3).join(","));
+  }catch(e){alert("Adressesøgningen er ikke tilgængelig lige nu. Klik på kortet i stedet.")}
+}
+document.getElementById("go").onclick=find;
+document.getElementById("q").onkeydown=e=>{if(e.key==="Enter")find()};
+document.getElementById("loc").onclick=()=>{
+  if(!navigator.geolocation){alert("Din browser kan ikke finde din position.");return}
+  navigator.geolocation.getCurrentPosition(p=>pick(p.coords.latitude,p.coords.longitude,"Min position"),()=>alert("Positionen blev afvist eller kunne ikke findes."),{enableHighAccuracy:true,timeout:10000});
+};
+let head=null;
+function applyHead(){document.querySelectorAll(".dl").forEach(s=>{const g=s.querySelector("g");const b=parseFloat(s.dataset.b);g.setAttribute("transform","rotate("+(head==null?b:(b-head+360)%360)+")");const n=s.querySelector("text");n.setAttribute("transform",head==null?"":"rotate("+(-head)+" 0 -18)")})}
+const cmp=document.getElementById("cmp");
+if("DeviceOrientationEvent" in window){cmp.style.display="block";cmp.onclick=async()=>{
+  try{if(typeof DeviceOrientationEvent.requestPermission==="function"){const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted")return}}catch(e){return}
+  const f=e=>{let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;head=h;applyHead()};
+  window.addEventListener("deviceorientationabsolute",f,true);window.addEventListener("deviceorientation",f,true);cmp.textContent="🧭 til";
+}}
+const h=location.hash.match(/#(-?\d+\.\d+),(-?\d+\.\d+)/);
+if(h)pick(parseFloat(h[1]),parseFloat(h[2]),"");
+</script>
+</body>
+</html>
