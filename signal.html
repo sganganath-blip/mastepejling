@@ -44,7 +44,7 @@ td,th{border-bottom:1px solid #243049;padding:5px;text-align:left}
 <tr><td>(10 / 14 / 17 / 22 dB) – øvre overslag</td><td>≈ 3×</td><td>≈ 5×</td><td>≈ 7×</td><td>≈ 12×</td></tr></table>
 <div class="n">
 Dansk baseline (Opensignal, feb. 2026): 5G download 229–287 Mbit/s, upload 28–36; samlet download 103–119, upload 15–20 Mbit/s. Annoncerede maksimum (YouSee/Telmore m.fl.): 5G op til 950–1000/90–200, 4G ca. 71/43.<br>
-Skønnet hastighed her er en illustrativ model – IKKE en måling. Antagelser (ikke fra kilder): hastighed falder lineært fra 92 til 128 dB; loftet pr. bånd er Opensignal-gennemsnit (4G 1800/2600: 119/20, 5G 3500: 287/36), mens 700 MHz-loftet (80/15) er mit skøn; forhindringsdæmpning er typiske lærebogsværdier. Fri-rum-formlen er fysik, men i byer falder signalet hurtigere end fri-rum, så virkelige tal er normalt lavere – især for 5G 3500 MHz over få km (dér er modellen for optimistisk), og "væg = N× afstand" er et øvre overslag. Mastehøjde, retning og effekt findes ikke i data, og om en bestemt væg blokerer en bestemt mast kan kun måles på stedet (RSRP/SINR i routeren).<br>
+Skønnet hastighed her er en illustrativ model – IKKE en måling. Antagelser (ikke fra kilder): download falder lineært fra 92 til 128 dB; upload falder hurtigere (fra 92 til 122 dB, fordi routeren kun sender med ca. 23 dBm – 6 dB-forskellen er mit skøn); loftet pr. bånd er Opensignal-gennemsnit (4G 1800/2600: 119/20, 5G 3500: 287/36), mens 700 MHz-loftet (80/15) er mit skøn; forhindringsdæmpning er typiske lærebogsværdier. Fri-rum-formlen er fysik, men i byer falder signalet hurtigere end fri-rum, så virkelige tal er normalt lavere – især for 5G 3500 MHz over få km (dér er modellen for optimistisk), og "væg = N× afstand" er et øvre overslag. Mastehøjde, retning og effekt findes ikke i data, og om en bestemt væg blokerer en bestemt mast kan kun måles på stedet (RSRP/SINR i routeren).<br>
 Regel: 5G på 3500 MHz mister mest bag en væg – en mast 300 m væk bag en væg kan give dårligere signal end en 3 km væk med frit udsyn. Lave bånd (700/800 MHz) tåler vægge bedst.
 </div></div>
 <script>
@@ -52,13 +52,13 @@ const $=i=>document.getElementById(i);
 const MHz={L700:700,L1800:1800,L2600:2600,N700:700,N3500:3500};
 const PEN={700:[0,3,10,18],1800:[0,5,14,26],2600:[0,6,17,30],3500:[0,8,22,38]};
 const MAXK={L700:{d:80,u:15},L1800:{d:119,u:20},L2600:{d:119,u:20},N700:{d:80,u:15},N3500:{d:287,u:36}};
-function rate(k,L){const q=Math.max(0,Math.min(1,(128-L)/(128-92)));return{q,d:MAXK[k].d*q,u:MAXK[k].u*q}}
+function rate(k,L){const q=Math.max(0,Math.min(1,(128-L)/(128-92))),qu=Math.max(0,Math.min(1,(122-L)/(122-92)));return{q,d:MAXK[k].d*q,u:MAXK[k].u*qu}}
 function upd(){
  const d=+$("d").value,k=$("f").value,f=MHz[k],o=+$("o").value,t=k[0];
  $("dv").textContent=d.toFixed(1)+" km";
  const fs=32.44+20*Math.log10(d)+20*Math.log10(f),pen=PEN[f][o],L=fs+pen;
  let r=rate(k,L),note="";
- if(k==="N3500"){const L2=32.44+20*Math.log10(d)+20*Math.log10(1800)+PEN[1800][o],a=rate("L1800",L2);if(a.d>r.d){r=a;note=" · 5G for svag, falder tilbage til 4G (1800 MHz)"}}
+ if(k==="N3500"){const L2=32.44+20*Math.log10(d)+20*Math.log10(1800)+PEN[1800][o],a=rate("L1800",L2);if(a.d>r.d||a.u>r.u){r={q:Math.max(a.q,r.q),d:Math.max(a.d,r.d),u:Math.max(a.u,r.u)};note=" · 5G for svag, falder tilbage til 4G (1800 MHz)"}}
  const q=r.q,dn=r.d,up=r.u;
  const cls=q>.66?"g":q>.33?"y":"r";
  $("L").textContent=L.toFixed(0)+" dB";$("L").className=cls;
