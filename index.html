@@ -68,6 +68,7 @@ footer a{color:var(--acc)}
 const TW=window.TOWERS||[];
 const CAR=[{n:"3 (Hi3G)",c:"#ea580c",l:"#fb923c"},{n:"TDC",c:"#1e40af",l:"#60a5fa"},{n:"Telia / Telenor",c:"#7e22ce",l:"#c084fc"}];
 const on=[true,true,true];
+const CONE=75;
 const RAD=Math.PI/180,R=6371008.8;
 const CARD=["N","NNØ","NØ","ØNØ","Ø","ØSØ","SØ","SSØ","S","SSV","SV","VSV","V","VNV","NV","NNV"];
 const map=L.map("map",{zoomControl:true}).setView([56.1,10.6],7);
@@ -92,13 +93,32 @@ function nearest(lat,lon){
     }
     best.forEach((x,i)=>res.push({k,i,t:x.t,d:x.d,b:brg(lat,lon,x.t[0],x.t[1]),r:brg(x.t[0],x.t[1],lat,lon)}));
   }
+  // Estimate (not measured): if all masts lie within CONE degrees, add 1 mast in another direction
+  if(res.length){
+    const bs=res.map(x=>x.b).sort((a,b)=>a-b);
+    let gap=bs[0]+360-bs[bs.length-1];
+    for(let j=1;j<bs.length;j++)gap=Math.max(gap,bs[j]-bs[j-1]);
+    if(360-gap<CONE){
+      const adiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+      const lim=Math.min(10000,Math.max(1000,2*res.reduce((s,x)=>s+x.d,0)/res.length));
+      let bx=null;
+      for(const t of TW){
+        if(!on[t[2]])continue;
+        const d=dist(lat,lon,t[0],t[1]);
+        if(d>lim||(bx&&d>=bx.d))continue;
+        const b=brg(lat,lon,t[0],t[1]);
+        if(res.every(x=>adiff(x.b,b)>CONE))bx={k:t[2],i:2,x:true,t,d,b,r:brg(t[0],t[1],lat,lon)};
+      }
+      if(bx)res.push(bx);
+    }
+  }
   return res;
 }
 
 function pick(lat,lon,label,live){
   here={lat,lon,label};
   layer.clearLayers();
-  const res=nearest(lat,lon).sort((a,b)=>a.d-b.d);
+  const res=nearest(lat,lon).sort((a,b)=>(a.x?1:0)-(b.x?1:0)||a.d-b.d);
   const pts=[[lat,lon]];
   L.marker([lat,lon],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(layer);
   const out=document.getElementById("out");
@@ -114,7 +134,7 @@ function pick(lat,lon,label,live){
     mk.bindPopup(`<b>${CAR[r.k].n}</b><br>${esc(t[7])}<br>Mast ${esc(t[8])}`);
     const tech=[t[3]?"4G":"",t[4]?"5G":""].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join("");
     const bands=[...new Set([...t[5],...t[6]])].sort((a,b)=>a-b).map(x=>`<span class="tag">${x} MHz</span>`).join("");
-    h+=`<div class="card" style="--c:${CAR[r.k].l}" data-i="${n}"><div>${dial(r.b,CAR[r.k].l)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.i?"nr. 2 for selskabet":"selskabets nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
+    h+=`<div class="card" style="--c:${CAR[r.k].l}" data-i="${n}"><div>${dial(r.b,CAR[r.k].l)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.x?"anden retning (estimat)":r.i?"nr. 2 for selskabet":"selskabets nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
   });
   out.innerHTML=h;AIM=res.slice();renderAim();
   out.querySelectorAll(".card").forEach(e=>e.onclick=()=>{const r=res[+e.dataset.i];map.fitBounds([[lat,lon],[r.t[0],r.t[1]]],{padding:[70,70],maxZoom:17})});
