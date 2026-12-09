@@ -200,13 +200,20 @@ function renderAim(){const el=document.getElementById("aim");if(!el)return;
   document.querySelectorAll("#aim .mt").forEach((b,i)=>{const q=AIM[i];if(!q)return;const ok=i===AIMSEL&&Math.abs(((q.b-head+540)%360)-180)<10;b.style.borderColor=ok?"#22c55e":CAR[q.k].l;b.style.background=ok?"#22c55e":(i===AIMSEL?CAR[q.k].l:"transparent");b.style.color=(ok||i===AIMSEL)?"#0b1220":"#fff";b.style.borderWidth=ok?"5px":"2px";b.style.boxShadow=ok?"0 0 10px #22c55e":"none"})}
 var ROT=false,swallow=false;
 function rotApply(){const m=document.getElementById("map"),w=document.getElementById("mapw");
-  if(!ROT||head==null){m.classList.remove("rot");m.style.cssText="";map.invalidateSize();return}
+  if(!ROT||head==null){m.classList.remove("rot");m.style.cssText="";map.invalidateSize();map.options.touchZoom=true;map.dragging.enable();map.doubleClickZoom.enable();return}
+  map.options.touchZoom="center";map.dragging.disable();map.doubleClickZoom.disable();
   const D=Math.ceil(Math.hypot(w.clientWidth,w.clientHeight));
   if(!m.classList.contains("rot")){m.classList.add("rot");m.style.width=D+"px";m.style.height=D+"px";m.style.marginLeft=-D/2+"px";m.style.marginTop=-D/2+"px";map.invalidateSize()}
   m.style.transform="rotate("+(-head)+"deg)"}
 function rotOff(){if(!ROT)return;ROT=false;rotApply();renderAim()}
-(function(){const w=document.getElementById("mapw");
-  w.addEventListener("pointerdown",e=>{if(ROT){e.stopPropagation();swallow=true;setTimeout(()=>swallow=false,600);rotOff()}},true);
+// While rotated: pinch and the +/- buttons zoom (around the centre); only a short single-finger tap returns to north-up
+(function(){const w=document.getElementById("mapw");let t0=0,x0=0,y0=0,n=0,moved=false;
+  w.addEventListener("pointerdown",e=>{n++;if(n===1){t0=Date.now();x0=e.clientX;y0=e.clientY;moved=false}else moved=true},true);
+  w.addEventListener("pointermove",e=>{if(Math.hypot(e.clientX-x0,e.clientY-y0)>10)moved=true},true);
+  const up=e=>{const tap=n===1&&!moved&&Date.now()-t0<500&&!(e.target.closest&&e.target.closest(".leaflet-control"));n=Math.max(0,n-1);
+    if(ROT&&tap){swallow=true;setTimeout(()=>swallow=false,600);rotOff()}};
+  w.addEventListener("pointerup",up,true);
+  w.addEventListener("pointercancel",()=>{n=0},true);
   w.addEventListener("click",e=>{if(swallow){e.stopPropagation();swallow=false}},true)})();
 function applyHead(){renderAim();if(ROT)rotApply();document.querySelectorAll(".dl").forEach(s=>{const g=s.querySelector("g");const b=parseFloat(s.dataset.b);g.setAttribute("transform","rotate("+(head==null?b:(b-head+360)%360)+")");const n=s.querySelector("text");n.setAttribute("transform",head==null?"":"rotate("+(-head)+" 0 -18)")})}
 const cmp=document.getElementById("cmp");
