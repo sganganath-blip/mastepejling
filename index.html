@@ -116,7 +116,7 @@ function pick(lat,lon,label,live){
     const bands=[...new Set([...t[5],...t[6]])].sort((a,b)=>a-b).map(x=>`<span class="tag">${x} MHz</span>`).join("");
     h+=`<div class="card" style="--c:${CAR[r.k].l}" data-i="${n}"><div>${dial(r.b,CAR[r.k].l)}</div><div><h3>${CAR[r.k].n}<em>mast ${n+1} · ${r.i?"nr. 2 for selskabet":"selskabets nærmeste"}</em></h3><div class="big">${Math.round(r.b)}° <small>${card(r.b)} · ${fd(r.d)}</small></div><div class="meta x">${esc(t[7])||"adresse ukendt"} · ${esc(t[8])}</div><div class="meta x">Fra masten tilbage til dig: ${Math.round(r.r)}° ${card(r.r)}</div><div>${tech}${bands}</div></div></div>`;
   });
-  out.innerHTML=h;AIM=res.slice(0,3);renderAim();
+  out.innerHTML=h;AIM=res.slice();renderAim();
   out.querySelectorAll(".card").forEach(e=>e.onclick=()=>{const r=res[+e.dataset.i];map.fitBounds([[lat,lon],[r.t[0],r.t[1]]],{padding:[70,70],maxZoom:17})});
   if(!live||!fitted){if(pts.length>1)map.fitBounds(pts,{padding:[60,60],maxZoom:16});else map.setView([lat,lon],12);if(live)fitted=true}
   history.replaceState(null,"","#"+lat.toFixed(6)+","+lon.toFixed(6));
@@ -160,12 +160,12 @@ if(navigator.permissions&&navigator.permissions.query&&!location.hash)navigator.
 let head=null;var AIM=[],AIMSEL=0;
 function renderAim(){const el=document.getElementById("aim");if(!el)return;
   if(!AIM.length){el.innerHTML="";return}
-  if(head==null){el.innerHTML='<div class="hint" style="margin-bottom:10px">🧭 Tryk på kompas-knappen foroven, så peger pilene fra din telefon mod mast 1, 2 og 3. Hold telefonen vandret, med toppen fremad.</div>';return}
+  if(head==null){el.innerHTML='<div class="hint" style="margin-bottom:10px">🧭 Tryk på kompas-knappen foroven, så peger pilene fra din telefon mod den valgte mast. Hold telefonen vandret, med toppen fremad.</div>';return}
   if(AIMSEL>=AIM.length)AIMSEL=0;
   const r=AIM[AIMSEL],n=AIMSEL,d=((r.b-head+540)%360)-180,a=Math.abs(d),ok=a<10,c=CAR[r.k].l;
   const txt=ok?"✓ Du peger mod mast "+(n+1):"Drej "+Math.round(a)+"° mod "+(d>0?"højre":"venstre");
-  const tabs=AIM.map((q,i)=>`<button onclick="AIMSEL=${i};renderAim()" style="flex:1;padding:8px;border-radius:10px;border:2px solid ${CAR[q.k].l};background:${i==n?CAR[q.k].l:"transparent"};color:${i==n?"#0b1220":"#fff"};font-weight:700;font-size:15px">Mast ${i+1}</button>`).join("");
-  el.innerHTML=`<div style="margin-bottom:12px"><b>Peg med telefonen</b> <small style="opacity:.7">(top af telefonen = pilens retning)</small><div style="display:flex;gap:6px;margin-top:8px">${tabs}</div><div style="display:flex;align-items:center;gap:14px;margin-top:8px;padding:12px;border-radius:10px;border:2px solid ${ok?"#22c55e":c};background:${ok?"rgba(34,197,94,.15)":"transparent"}"><svg width="84" height="84" viewBox="-22 -22 44 44" style="flex:none"><circle r="20" fill="none" stroke="#475569" stroke-width=".8"/><g transform="rotate(${d})"><path d="M0 -18 L10 8 L0 3 L-10 8 Z" fill="${ok?"#22c55e":c}"/></g></svg><div><b style="font-size:17px">${txt}</b><br><small>${CAR[r.k].n} · ${Math.round(r.b)}° ${card(r.b)} · ${fd(r.d)}</small></div></div></div>`}
+  const tabs=AIM.map((q,i)=>`<button onclick="AIMSEL=${i};renderAim()" style="flex:1 1 28%;padding:8px;border-radius:10px;border:2px solid ${CAR[q.k].l};background:${i==n?CAR[q.k].l:"transparent"};color:${i==n?"#0b1220":"#fff"};font-weight:700;font-size:15px">Mast ${i+1}</button>`).join("");
+  el.innerHTML=`<div style="margin-bottom:12px"><b>Peg med telefonen</b> <small style="opacity:.7">(top af telefonen = pilens retning)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${tabs}</div><div style="display:flex;align-items:center;gap:14px;margin-top:8px;padding:12px;border-radius:10px;border:2px solid ${ok?"#22c55e":c};background:${ok?"rgba(34,197,94,.15)":"transparent"}"><svg width="84" height="84" viewBox="-22 -22 44 44" style="flex:none"><circle r="20" fill="none" stroke="#475569" stroke-width=".8"/><g transform="rotate(${d})"><path d="M0 -18 L10 8 L0 3 L-10 8 Z" fill="${ok?"#22c55e":c}"/></g></svg><div><b style="font-size:17px">${txt}</b><br><small>${CAR[r.k].n} · ${Math.round(r.b)}° ${card(r.b)} · ${fd(r.d)}</small></div></div></div>`}
 function applyHead(){renderAim();document.querySelectorAll(".dl").forEach(s=>{const g=s.querySelector("g");const b=parseFloat(s.dataset.b);g.setAttribute("transform","rotate("+(head==null?b:(b-head+360)%360)+")");const n=s.querySelector("text");n.setAttribute("transform",head==null?"":"rotate("+(-head)+" 0 -18)")})}
 const cmp=document.getElementById("cmp");
 if("DeviceOrientationEvent" in window){cmp.style.display="block";cmp.onclick=async()=>{
