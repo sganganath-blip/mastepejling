@@ -68,7 +68,7 @@ footer a{color:var(--acc)}
 const TW=window.TOWERS||[];
 const CAR=[{n:"3 (Hi3G)",c:"#ea580c",l:"#fb923c"},{n:"TDC",c:"#1e40af",l:"#60a5fa"},{n:"Telia / Telenor",c:"#7e22ce",l:"#c084fc"}];
 const on=[true,true,true];
-const CONE=75;
+const GAP=75,EXTRA_MAX=6;
 const RAD=Math.PI/180,R=6371008.8;
 const CARD=["N","NNØ","NØ","ØNØ","Ø","ØSØ","SØ","SSØ","S","SSV","SV","VSV","V","VNV","NV","NNV"];
 const map=L.map("map",{zoomControl:true}).setView([56.1,10.6],7);
@@ -93,23 +93,29 @@ function nearest(lat,lon){
     }
     best.forEach((x,i)=>res.push({k,i,t:x.t,d:x.d,b:brg(lat,lon,x.t[0],x.t[1]),r:brg(x.t[0],x.t[1],lat,lon)}));
   }
-  // Estimate (not measured): if all masts lie within CONE degrees, add 1 mast in another direction
+  // Estimates (not measured): while a gap between neighbouring masts exceeds GAP degrees,
+  // add the nearest mast in the middle half of that gap (max EXTRA_MAX extra masts)
   if(res.length){
-    const bs=res.map(x=>x.b).sort((a,b)=>a-b);
-    let gap=bs[0]+360-bs[bs.length-1];
-    for(let j=1;j<bs.length;j++)gap=Math.max(gap,bs[j]-bs[j-1]);
-    if(360-gap<CONE){
-      const adiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
-      const lim=Math.min(5000,Math.max(1000,2*res.reduce((s,x)=>s+x.d,0)/res.length));
-      let bx=null;
+    const lim=5000;
+    for(let n=0;n<EXTRA_MAX;n++){
+      const bs=res.map(x=>x.b).sort((a,b)=>a-b);
+      let gap=bs[0]+360-bs[bs.length-1],from=bs[bs.length-1];
+      for(let j=1;j<bs.length;j++)if(bs[j]-bs[j-1]>gap){gap=bs[j]-bs[j-1];from=bs[j-1]}
+      if(gap<=GAP)break;
+      let bx=null,fb=null;
       for(const t of TW){
         if(!on[t[2]])continue;
         const d=dist(lat,lon,t[0],t[1]);
-        if(d>lim||(bx&&d>=bx.d))continue;
+        if(d>lim)continue;
         const b=brg(lat,lon,t[0],t[1]);
-        if(res.every(x=>adiff(x.b,b)>CONE))bx={k:t[2],i:2,x:true,t,d,b,r:brg(t[0],t[1],lat,lon)};
+        const off=(b-from+360)%360;
+        const c={k:t[2],i:2,x:true,t,d,b,r:brg(t[0],t[1],lat,lon)};
+        if(off>gap*.25&&off<gap*.75){if(!bx||d<bx.d)bx=c}
+        else if(off>10&&off<gap-10){if(!fb||d<fb.d)fb=c}
       }
-      if(bx)res.push(bx);
+      bx=bx||fb;
+      if(!bx)break;
+      res.push(bx);
     }
   }
   return res;
