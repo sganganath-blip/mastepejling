@@ -100,7 +100,7 @@ function nearest(lat,lon){
     for(let j=1;j<bs.length;j++)gap=Math.max(gap,bs[j]-bs[j-1]);
     if(360-gap<CONE){
       const adiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
-      const lim=Math.min(10000,Math.max(1000,2*res.reduce((s,x)=>s+x.d,0)/res.length));
+      const lim=Math.min(5000,Math.max(1000,2*res.reduce((s,x)=>s+x.d,0)/res.length));
       let bx=null;
       for(const t of TW){
         if(!on[t[2]])continue;
