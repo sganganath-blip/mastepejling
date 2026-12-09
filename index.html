@@ -185,7 +185,7 @@ function applyHead(){renderAim();if(ROT)rotApply();document.querySelectorAll(".d
 const cmp=document.getElementById("cmp");
 if("DeviceOrientationEvent" in window){cmp.style.display="block";cmp.onclick=async()=>{
   try{if(typeof DeviceOrientationEvent.requestPermission==="function"){const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted")return}}catch(e){return}
-  const f=e=>{let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;head=h;applyHead()};
+  const f=e=>{let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;if(head==null)ROT=true;head=h;applyHead()};
   window.addEventListener("deviceorientationabsolute",f,true);window.addEventListener("deviceorientation",f,true);cmp.textContent="🧭 til";
 }}
 const h=location.hash.match(/#(-?\d+\.\d+),(-?\d+\.\d+)/);
