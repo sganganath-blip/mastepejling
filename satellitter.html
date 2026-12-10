@@ -26,9 +26,19 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}
 th,td{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
 th{color:var(--mut);font-weight:500}
 .warn{color:#fbbf24}
-svg text{fill:#8ea0bd;font-size:11px}
+.ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.ctl label{font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+.ctl input,.ctl select,.ctl8 select{width:100%;padding:6px;border-radius:8px;border:1px solid var(--line);background:#0a1424;color:var(--tx);font-size:13px}
+.ctl8{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.ctl8 label{font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;gap:2px}.ctl8 input{width:100%;padding:6px;border-radius:8px;border:1px solid var(--line);background:#0a1424;color:var(--tx);font-size:14px}
+.vd{font-size:17px;font-weight:700;padding:8px 10px;border-radius:10px;margin:6px 0}
+.vd.g{background:#14532d;color:#bbf7d0}.vd.y{background:#713f12;color:#fde68a}.vd.r{background:#7f1d1d;color:#fecaca}
+.prog{height:6px;background:#0a1424;border-radius:4px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);width:0}
+svg text{fill:#8ea0bd;font-size:11px}#pic svg text{font-size:9px}
 footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--mut);font-size:11.5px}
 #map{height:100%;background:#0a1424}
+.tabs{display:flex;gap:6px;padding:0 14px 6px}.tabs button{flex:1;min-height:38px;font-size:13px}.tabs button.on{background:var(--acc);color:#04202e;border-color:transparent;font-weight:600}
+.dish{position:relative;width:70px;height:70px}.dish .pan{position:absolute;left:21px;top:12px;width:28px;height:46px;background:#1f2937;border:3px solid #f8fafc;border-radius:5px;box-shadow:0 0 0 2px #38bdf8,0 2px 8px #000a;transform-origin:50% 50%}
+.dish .pan:after{content:"";position:absolute;left:50%;top:-14px;margin-left:-6px;border:6px solid transparent;border-bottom:10px solid #38bdf8;border-top:0}
+.dish.flat .pan:after{display:none}.dish.flat .pan{background:#38bdf8}
 .me{width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid #ef4444;box-shadow:0 0 0 6px #ef444455}
 @media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,52%)}#map{order:1}#side{order:2;border-right:0;border-top:2px solid var(--acc);border-radius:16px 16px 0 0}.sub{display:none}}
 </style>
@@ -41,7 +51,8 @@ footer{padding:6px 14px;border-top:1px solid var(--line);color:var(--mut);font-s
 <div class="sub">Klik på kortet, eller søg en adresse, for at se hvilken vej og i hvilken vinkel satellitterne står. <a href="index.html">← Mastepejling</a></div>
 <div class="search"><input id="q" placeholder="Adresse eller koordinat" autocomplete="off"><button class="p" id="go">Find</button><button id="loc" title="Min position">⌖</button></div>
 </header>
-<div id="out"></div>
+<div class="tabs"><button id="tb1" class="on">Placering</button><button id="tb3">Montering</button><button id="tb2">Satellitter nu</button></div>
+<div id="out"><div id="place"></div><div id="inst" style="display:none"></div><div id="live" style="display:none"></div></div>
 <footer id="foot">Henter banedata…</footer>
 </aside>
 <main id="map"></main>
@@ -95,21 +106,155 @@ function render(){
   const now=new Date(),all=compute(now),vis=all.filter(s=>s.el>0),use=vis.filter(s=>s.el>=MINEL).sort((a,b)=>b.el-a.el);
   satLayer.clearLayers();lineLayer.clearLayers();
   for(const s of all){if(s.lat<50||s.lat>62||s.lon<2||s.lon>20)continue;
-    L.circleMarker([s.lat,s.lon],{radius:s.el>=MINEL?4:2.5,color:s.el>=MINEL?"#22c55e":"#64748b",weight:1,fillOpacity:.8}).bindTooltip(`${s.n}<br>retning ${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}, vinkel ${s.el.toFixed(0)}°`).addTo(satLayer)}
+    L.circleMarker([s.lat,s.lon],{radius:s.el>=MINEL?4:2.5,color:s.el>=MINEL?"#22c55e":"#64748b",weight:1,fillOpacity:.8}).bindTooltip(`${s.n}<br>retning ${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}, højde ${s.el.toFixed(0)}°`).addTo(satLayer)}
   use.slice(0,3).forEach((s,i)=>L.polyline([[obs.lat,obs.lon],[s.lat,s.lon]],{color:"#22c55e",weight:2,dashArray:"4 4"}).addTo(lineLayer).bindTooltip(String(i+1),{permanent:true,direction:"center",className:""}));
   const cnt=new Array(8).fill(0);use.forEach(s=>cnt[Math.round(s.az/45)%8]++);
   const rng=use.length?`${Math.min(...use.map(s=>s.el)).toFixed(0)}°–${Math.max(...use.map(s=>s.el)).toFixed(0)}°`:"–";
   const maxc=Math.max(1,...cnt);
   let h=`<div class="box"><b>${obs.label||obs.lat.toFixed(4)+", "+obs.lon.toFixed(4)}</b><br><span style="color:var(--mut)">${obs.lat.toFixed(4)}, ${obs.lon.toFixed(4)} · ${now.toLocaleTimeString("da-DK")}</span></div>`;
-  h+=`<div class="box"><div class="big">${use.length} <small>satellitter over ${MINEL}° (brugbare)</small></div><div style="color:var(--mut)">${vis.length} over horisonten i alt · vinkelområde ${rng}</div></div>`;
+  h+=`<div class="box"><div class="big">${use.length} <small>satellitter over ${MINEL}° højde (brugbare)</small></div><div style="color:var(--mut)">${vis.length} over horisonten i alt · højde over horisonten ${rng}</div></div>`;
   h+=`<div class="box">${sky(vis)}<div style="text-align:center;color:var(--mut);font-size:11.5px">Himlen set nedefra. Midten = lige op, kanten = horisonten. Grøn = over ${MINEL}°.</div></div>`;
   h+=`<div class="box"><b>Retning (brugbare)</b><table><tr>${SEC.map((n,i)=>`<th style="text-align:center">${n}</th>`).join("")}</tr><tr>${cnt.map(v=>`<td style="text-align:center;background:rgba(56,189,248,${(v/maxc*.5).toFixed(2)})">${v}</td>`).join("")}</tr></table></div>`;
-  h+=`<div class="box"><b>Højeste 8</b><table><tr><th>Sat.</th><th>Retning</th><th>Vinkel</th><th>Afstand</th><th>Højde</th></tr>${use.slice(0,8).map(s=>`<tr><td>${s.n.replace("STARLINK-","")}</td><td>${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}</td><td>${s.el.toFixed(0)}°</td><td>${s.rng.toFixed(0)} km</td><td>${s.alt.toFixed(0)} km</td></tr>`).join("")||'<tr><td colspan="5">Ingen over '+MINEL+'° lige nu</td></tr>'}</table></div>`;
+  h+=`<div class="box"><b>Højeste 8</b><table><tr><th>Sat.</th><th>Retning</th><th>Højde</th><th>Afstand</th><th>Højde (sat.)</th></tr>${use.slice(0,8).map(s=>`<tr><td>${s.n.replace("STARLINK-","")}</td><td>${s.az.toFixed(0)}° ${SEC[Math.round(s.az/45)%8]}</td><td>${s.el.toFixed(0)}°</td><td>${s.rng.toFixed(0)} km</td><td>${s.alt.toFixed(0)} km</td></tr>`).join("")||'<tr><td colspan="5">Ingen over '+MINEL+'° højde lige nu</td></tr>'}</table></div>`;
   h+=`<div class="box" style="color:var(--mut)">Det er satellitternes <b>placering</b> beregnet ud fra offentlige banedata (CelesTrak). Det viser <b>ikke</b>, hvilken satellit en given skål bruger, eller om der er frit udsyn – træer og bygninger i den retning kan blokere. Nøjagtighed: typisk få km på satellittens position, dårligere jo ældre banedata er. Kun Starlink-satellitter i banefilen er med; satellitter mærket [DTC] er til direkte kontakt med mobiltelefoner, ikke til skåle.</div>`;
-  document.getElementById("out").innerHTML=h;
+  document.getElementById("live").innerHTML=h;
 }
 
-function pick(lat,lon,label){obs={lat,lon,label:label||""};meM.setLatLng([lat,lon]);if(sats.length)render()}
+/* ---------- Placering af skål (24 timer) ---------- */
+const STEPS=144,STEP_MS=600000;
+let track=null,calcId=0;
+const SECD=["N","NØ","Ø","SØ","S","SV","V","NV"];
+document.getElementById("place").innerHTML=`<div class="box"><b>Placering af skål</b> <span style="color:var(--mut)">– døgnet rundt, for det valgte sted</span>
+<div class="ctl"><label>Skålens vinkel over horisonten<select id="tilt"><option value="90">90° – flad (peger lige op)</option><option value="75">75°</option><option value="60">60°</option><option value="45">45°</option><option value="30">30°</option></select></label><label>Vender mod<select id="taz">${SECD.map((n,i)=>`<option value="${i*45}"${i===4?" selected":""}>${n}</option>`).join("")}</select></label><label>Starlink-model<select id="prod"><option value="0">Mini</option><option value="1">Standard</option><option value="2">High Performance</option><option value="3">Flat High Performance</option></select></label><label>Monteringsmetode<select id="mnt"></select></label><label>Synsfelt (°)<input id="fov" type="number" min="60" max="140" value="110"></label></div><div style="color:var(--mut);font-size:11px">Mål, synsfelt og monteringsmetoder for Mini, Standard og Flat High Performance er læst fra Starlinks datablade. High Performance er ikke bekræftet (mål og monteringsmetode ukendte, 140° fra tredjepart).</div>
+<div id="rec"></div>
+<div style="color:var(--mut);font-size:11.5px;margin-bottom:4px">Hvad blokerer udsynet i hver retning? Vinklen måles <b>fra horisonten og op</b>: 0° = horisonten, 90° = lige op. En knyttet næve på strakt arm er ca. 10°.</div>
+<div class="ctl8">${SECD.map((n,i)=>`<label>${n}<select class="cut"><option value="0">Frit</option><option value="10">Lavt hegn (~10°)</option><option value="25">Træ / tagryg (~25°)</option><option value="45">Høj bygning (~45°)</option></select></label>`).join("")}</div>
+<div class="prog"><i id="pbar"></i></div><div id="pcalc" style="color:var(--mut);font-size:12px;margin-top:4px"></div><div id="pres"></div></div>`;
+document.getElementById("place").addEventListener("input",e=>{if(e.target.id==="prod")setProd();if(track)showPlace()});
+document.getElementById("place").addEventListener("change",()=>{if(track)showPlace()});
+
+function startCalc(){
+  const id=++calcId;track=null;
+  const bar=document.getElementById("pbar"),msg=document.getElementById("pcalc");
+  document.getElementById("pres").innerHTML="";bar.style.width="0";msg.textContent="Beregner døgnet…";
+  const og={latitude:obs.lat*RAD,longitude:obs.lon*RAD,height:0.02},t0=Date.now(),pts=[],ok=sats.filter(s=>!/\[DTC\]/.test(s.n));
+  let k=0;
+  (function chunk(){
+    if(id!==calcId)return;
+    const end=Math.min(STEPS,k+4);
+    for(;k<end;k++){
+      const d=new Date(t0+k*STEP_MS),gm=satellite.gstime(d);
+      for(const s of ok){
+        const pv=satellite.propagate(s.r,d);if(!pv||!pv.position)continue;
+        const a=satellite.ecfToLookAngles(og,satellite.eciToEcf(pv.position,gm)),e=a.elevation*DEG;
+        if(e>=10)pts.push(a.azimuth*DEG,e,k);
+      }
+    }
+    bar.style.width=(100*k/STEPS)+"%";
+    if(k<STEPS)setTimeout(chunk,0);else{track={pts};bar.style.width="0";msg.textContent="";showPlace()}
+  })();
+}
+
+function angSep(az,el,azb,elb){
+  const c=Math.sin(el*RAD)*Math.sin(elb*RAD)+Math.cos(el*RAD)*Math.cos(elb*RAD)*Math.cos((az-azb)*RAD);
+  return Math.acos(Math.max(-1,Math.min(1,c)))*DEG;
+}
+function showPlace(){
+  const tilt=90-Math.max(0,Math.min(90,+document.getElementById("tilt").value||90)),taz=+document.getElementById("taz").value||0,fov=+document.getElementById("fov").value||100;
+  const cut=[...document.querySelectorAll(".cut")].map(x=>Math.max(0,Math.min(90,+x.value||0))),elb=90-tilt,half=fov/2;
+  const P=track.pts,n=P.length/3;
+  const baseS=new Array(STEPS).fill(0),useS=new Array(STEPS).fill(0),secBase=new Array(8).fill(0),secUse=new Array(8).fill(0);
+  const cell={};let maxc=1;
+  const okp=(az,el)=>el>=MINEL&&angSep(az,el,taz,elb)<=half&&el>=cut[Math.round(az/45)%8];
+  for(let i=0;i<n;i++){
+    const az=P[3*i],el=P[3*i+1],k=P[3*i+2],key=Math.floor(az/10)%36*100+Math.floor((el-10)/5);
+    cell[key]=(cell[key]||0)+1;if(cell[key]>maxc)maxc=cell[key];
+    if(el>=MINEL){const s=Math.round(az/45)%8;baseS[k]++;secBase[s]++;if(okp(az,el)){useS[k]++;secUse[s]++}}
+  }
+  const sum=a=>a.reduce((x,y)=>x+y,0),bT=sum(baseS),uT=sum(useS),keep=bT?uT/bT:0,avg=uT/STEPS,mn=Math.min(...useS),zero=useS.filter(v=>v===0).length;
+  // sky diagram
+  const S=250,c=S/2,R=c-18,pt=(az,el)=>{const r=R*(90-el)/90,a=az*RAD;return [c+r*Math.sin(a),c-r*Math.cos(a)]};
+  let g=`<svg viewBox="0 0 ${S} ${S}" width="100%" style="max-width:290px;display:block;margin:6px auto"><circle cx="${c}" cy="${c}" r="${R}" fill="#0a1424" stroke="#22304a"/>`;
+  for(let a=0;a<360;a+=10)for(let e=10;e<90;e+=5){
+    const cnt=cell[a/10*100+(e-10)/5]||0,mid=(e+2.5),mAz=a+5,sec=Math.round(mAz/45)%8;
+    const blocked=mid<cut[sec],out=angSep(mAz,mid,taz,elb)>half,low=e+2.5<MINEL;
+    const p1=pt(a,e),p2=pt(a+10,e),p3=pt(a+10,e+5),p4=pt(a,e+5),rr=R*(90-e)/90,rr2=R*(90-e-5)/90;
+    const d=`M${p1[0].toFixed(1)},${p1[1].toFixed(1)}A${rr.toFixed(1)},${rr.toFixed(1)} 0 0 1 ${p2[0].toFixed(1)},${p2[1].toFixed(1)}L${p3[0].toFixed(1)},${p3[1].toFixed(1)}A${rr2.toFixed(1)},${rr2.toFixed(1)} 0 0 0 ${p4[0].toFixed(1)},${p4[1].toFixed(1)}Z`;
+    if(cnt)g+=`<path d="${d}" fill="rgba(56,189,248,${(.12+.88*cnt/maxc).toFixed(2)})"/>`;
+    if(blocked)g+=`<path d="${d}" fill="rgba(239,68,68,.6)"/>`;
+    else if(out&&!low)g+=`<path d="${d}" fill="rgba(2,6,23,.7)"/>`;
+  }
+  const ring=e=>`<circle cx="${c}" cy="${c}" r="${R*(90-e)/90}" fill="none" stroke="#2f405f" ${e===MINEL?'stroke-dasharray="3 3" stroke-width="1.4"':""}/>`;
+  g+=ring(30)+ring(60)+ring(MINEL)+`<text x="${c}" y="11" text-anchor="middle">N</text><text x="${c}" y="${S-3}" text-anchor="middle">S</text><text x="3" y="${c+4}">V</text><text x="${S-4}" y="${c+4}" text-anchor="end">Ø</text></svg>`;
+  // advice
+  const sB=sum(secBase),busy=secBase.map((v,i)=>[i,v/sB]).filter(x=>x[1]>=.12).sort((a,b)=>b[1]-a[1]);
+  const lost=busy.filter(([i])=>secBase[i]&&secUse[i]/secBase[i]<.6);
+  let vd,cls;
+  if(keep>=.7&&mn>=5){vd="God placering";cls="g"}else if(keep>=.4&&mn>=2){vd="Acceptabel – kan give udfald";cls="y"}else{vd="Dårlig placering";cls="r"}
+  let h=`<div class="vd ${cls}">${vd}</div>`;
+  h+=`<div style="margin:4px 0">Skålen kan bruge <b>${(keep*100).toFixed(0)}%</b> af de satellit-passager, der er over ${MINEL}° højde. Gennemsnit <b>${avg.toFixed(0)}</b> brugbare, færrest <b>${mn}</b>${zero?`, <span class="warn">${zero} af ${STEPS} tidspunkter uden nogen</span>`:""}.</div>`;
+  h+=g;
+  h+=`<div style="text-align:center;color:var(--mut);font-size:11.5px">Himlen set nedefra (midten = lige op). Blå = hvor satellitterne er i døgnet (mørk = sjældent, kraftig = ofte). Rød = blokeret af forhindring. Mørk = uden for skålens synsfelt. Stiplet ring = ${MINEL}° højde.</div>`;
+  h+=`<div style="margin-top:6px"><b>Hold frit:</b> ${busy.length?busy.map(([i,v])=>`${SECD[i]} (${(v*100).toFixed(0)}%)`).join(", "):"ingen retning dominerer"}${lost.length?`<br><span class="warn">Pas på: ${lost.map(([i])=>SECD[i]).join(", ")} er delvist blokeret eller uden for skålens synsfelt.</span>`:""}</div>`;
+  h+=`<div style="color:var(--mut);font-size:11.5px;margin-top:6px">Vejledende: "God/Acceptabel/Dårlig" er min tommelfingerregel, ikke Starlinks krav. Beregningen viser, hvor satellitterne er (banedata fra CelesTrak, 24 timer frem i trin på 10 min) – ikke om træer eller bygninger faktisk blokerer. Skålens synsfelt og om den kan stå flad/hældet afhænger af modellen. Tjek lokale regler (kommune, fredede bygninger) før montering. Starlink-appens forhindringstjek på den rigtige skål er den endelige test.</div>`;
+  // alle mulige placeringer, sorteret
+  const score=(tl,az)=>{let c=0;const eb=90-tl;for(let i=0;i<n;i++){const a=P[3*i],e=P[3*i+1];if(e>=MINEL&&angSep(a,e,az,eb)<=half&&e>=cut[Math.round(a/45)%8])c++}return c};
+  const combos=[];
+  for(const ang of [90,75,60,45,30])for(const z of ang===90?[0]:[0,45,90,135,180,225,270,315])combos.push({ang,z,s:score(90-ang,z)});
+  combos.sort((x,y)=>y.s-x.s);
+  const curAng=90-tilt,curZ=taz,pct=s=>bT?Math.round(100*s/bT):0;
+  const how=(ang,z)=>ang===90?"Flad – vandret, peger lige op":`${ang}° over horisonten, vender mod ${SECD[z/45]}`;
+  const flat=combos.find(x=>x.ang===90),top=combos.slice(0,5),cur=combos.find(x=>x.ang===curAng&&(x.ang===90||x.z===curZ));
+  const list=top.slice();if(!list.includes(flat))list.push(flat);
+  const row=(x,i)=>`<tr style="cursor:pointer${x===cur?";background:#17304f":""}" onclick="applyRec(${x.ang},${x.z})"><td>${top.includes(x)?"#"+(i+1)+" ":""}${how(x.ang,x.z)}</td><td>${pct(x.s)}%</td></tr>`;
+  document.getElementById("rec").innerHTML=`<div class="box"><b>Mulige måder at montere skålen på</b><div style="color:var(--mut);font-size:11.5px;margin:2px 0 4px">Sorteret efter hvor mange af døgnets satellit-passager skålen kan bruge (med dine forhindringer og synsfelt). Tryk på en linje for at se den på kortet.</div><table><tr><th>Montering</th><th>Brugbar</th></tr>${list.map((x,i)=>row(x,i)).join("")}</table>${cur&&!list.includes(cur)?`<table>${row(cur,-1)}</table>`:""}<div style="color:var(--mut);font-size:11.5px;margin-top:4px">Flad = på et fladt tag eller en lodret stang. Hældet = fx beslag på en væg eller et skråt tag. Om den valgte skål selv kan dreje sig, har jeg ikke kontrolleret.</div></div>`;
+  const best=PR0().fixed?flat:combos[0],isBest=cur&&cur.ang===best.ang&&(best.ang===90||cur.z===best.z);
+  const recBox=`<div class="box" style="margin-top:6px;border:1px solid #22c55e"><b>Anbefalet til dig</b><div style="margin:4px 0;font-size:15px">${best.ang===90?"Montér skålen <b>vandret</b>, så den peger lige op.":`Vend skålen mod <b>${SECD[best.z/45]}</b> og hæld den, så den peger <b>${best.ang}° over horisonten</b>.`}</div><div style="color:var(--mut);font-size:11.5px">Bedst ud fra satellitternes baner over ${obs.label||"dit sted"}: ${pct(best.s)}% brugbar. Du behøver ikke vide noget om satellitter – følg tegningerne nedenfor.</div>${isBest?`<div style="color:#22c55e;font-weight:700;margin-top:4px">✔ Du bruger allerede den anbefalede</div>`:`<button style="margin-top:6px" onclick="applyRec(${best.ang},${best.z});tab(3)">Brug anbefalingen</button>`}</div>`;
+  // fysisk skål på kortet
+  if(dishM)map.removeLayer(dishM);
+  const isFlat=curAng===90;
+  dishM=L.marker([obs.lat,obs.lon],{zIndexOffset:-500,interactive:false,icon:L.divIcon({className:"",html:`<div class="dish${isFlat?" flat":""}"><div class="pan" style="transform:rotate(${isFlat?0:curZ}deg)"></div></div>`,iconSize:[70,70],iconAnchor:[35,35]})}).addTo(map);
+  // sideprofil
+  const ar=curAng*RAD,ex=n=>n.toFixed(1),t=90-curAng,tr=t*RAD;
+  const side=(()=>{const cx=130,cy=120,L=40,cl=(a,r)=>[cx+r*Math.cos(a*RAD),cy-r*Math.sin(a*RAD)],a1=cl(curAng-half,120),a2=cl(curAng+half,120),f=v=>v.map(ex).join(","),ne=cl(curAng,62),dl=[cx-L*Math.cos(tr),cy-L*Math.sin(tr)],dr=[cx+L*Math.cos(tr),cy+L*Math.sin(tr)],arc0=cl(0,34),arc1=cl(curAng,34);
+    const facing=isFlat?"peger lige op":"vender mod "+SECD[curZ/45];
+    return `<svg viewBox="0 0 280 170" width="100%" style="display:block;margin:6px 0;background:#0a1424;border-radius:10px"><path d="M${cx},${cy}L${f(a1)}A120,120 0 0 1 ${f(a2)}Z" fill="rgba(56,189,248,.13)" stroke="rgba(56,189,248,.4)" stroke-dasharray="3 3"/><line x1="10" y1="${cy}" x2="270" y2="${cy}" stroke="#2f405f" stroke-dasharray="4 3"/><text x="12" y="${cy-4}">horisonten</text><rect x="0" y="${cy+30}" width="280" height="20" fill="#1c2a42"/><rect x="${cx-4}" y="${cy+2}" width="8" height="28" fill="#64748b"/><line x1="${ex(dl[0])}" y1="${ex(dl[1])}" x2="${ex(dr[0])}" y2="${ex(dr[1])}" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${f(ne).split(",")[0]}" y2="${f(ne).split(",")[1]}" stroke="#38bdf8" stroke-width="2.5"/><path d="M${f(arc0)}A34,34 0 0 0 ${f(arc1)}" fill="none" stroke="#fbbf24" stroke-width="2"/><text x="${cx+40}" y="${cy-8}" style="fill:#fbbf24;font-size:13px;font-weight:700">${curAng}°</text><text x="8" y="16" style="fill:#e6edf7;font-size:13px;font-weight:600">${curAng}° over horisonten · ${facing}</text><text x="8" y="32">Blå kegle = skålens synsfelt (${fov}°). Hold den fri for forhindringer.</text>${isFlat?"":`<text x="250" y="${cy+16}" text-anchor="end">← ${SECD[curZ/45]}</text>`}</svg>`})();
+  const PR=curProd(),mt=document.getElementById("mnt").value||"pole",hw=Math.round(PR.w*0.1),th=Math.max(6,Math.round(PR.t*0.2));
+  const real=(()=>{const cx=150,cy=mt==="pole"?100:140,tl=90-curAng,hd=half,ca=a=>[cx+95*Math.cos(a*RAD),cy-95*Math.sin(a*RAD)],p1=ca(curAng-hd),p2=ca(curAng+hd),nz=[cx+70*Math.cos(curAng*RAD),cy-70*Math.sin(curAng*RAD)];
+    const mount=mt==="pole"?`<rect x="${cx-4}" y="${cy}" width="8" height="${170-cy}" fill="url(#pole)"/><rect x="${cx-7}" y="${cy+4}" width="14" height="8" rx="2" fill="#475569"/>`:mt==="stand"?`<path d="M${cx},${cy+th}L${cx-26},168" stroke="#475569" stroke-width="5" stroke-linecap="round"/><path d="M${cx},${cy+th}L${cx+8},168" stroke="#64748b" stroke-width="4" stroke-linecap="round"/><rect x="${cx-60}" y="168" width="120" height="6" rx="2" fill="#6b7280"/>`:mt==="wedge"?`<path d="M${cx-34},170L${cx+34},170L${cx+30},${cy+th}L${cx-30},${cy+th}Z" fill="#64748b" stroke="#94a3b8"/><rect x="${cx-80}" y="168" width="160" height="6" rx="2" fill="#6b7280"/>`:`<rect x="${cx-24}" y="${cy+th}" width="48" height="${168-cy-th}" rx="2" fill="#64748b" stroke="#94a3b8"/><rect x="${cx-80}" y="168" width="160" height="6" rx="2" fill="#6b7280"/>`;
+    const mname=(PR.m.find(x=>x[0]===mt)||[0,""])[1];
+    return `<svg data-drag="t" data-cx="150" data-cy="100" data-w="300" data-h="210" viewBox="0 0 300 210" width="100%" style="display:block;margin:6px 0;border-radius:10px;touch-action:none;cursor:ns-resize"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3a6e"/><stop offset="1" stop-color="#7fb8e6"/></linearGradient><linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e8ee"/><stop offset="1" stop-color="#aeb7c2"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b6b3a"/><stop offset="1" stop-color="#2c3f22"/></linearGradient><linearGradient id="pole" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b7683"/><stop offset=".5" stop-color="#cbd3dc"/><stop offset="1" stop-color="#5b6672"/></linearGradient></defs><rect width="300" height="210" fill="url(#sky)"/><rect y="170" width="300" height="40" fill="url(#gr)"/><line x1="0" y1="170" x2="300" y2="170" stroke="#e6edf7" stroke-dasharray="4 3" opacity=".6"/><text x="6" y="166" style="fill:#e6edf7;font-size:10px">horisonten</text><path d="M${cx},${cy}L${p1.map(ex).join(",")}A95,95 0 0 1 ${p2.map(ex).join(",")}Z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-dasharray="3 3" opacity=".9"/>${mount}<ellipse cx="${cx}" cy="172" rx="30" ry="4" fill="rgba(0,0,0,.35)"/><g transform="translate(${cx} ${cy}) rotate(${tl})"><ellipse cx="4" cy="${th+3}" rx="${hw+2}" ry="3" fill="rgba(0,0,0,.25)"/><rect x="${-hw}" y="${-th/2}" width="${hw*2}" height="${th}" rx="${th/2}" fill="url(#shell)" stroke="#8a95a3" stroke-width=".8"/><rect x="${-hw+6}" y="${-th/2-.6}" width="${hw*2-12}" height="2" rx="1" fill="#fff" opacity=".9"/></g><line x1="${cx}" y1="${cy}" x2="${ex(nz[0])}" y2="${ex(nz[1])}" stroke="#fbbf24" stroke-width="2.5"/><path d="M${ex(cx+36)},${cy}A36,36 0 0 0 ${ex(cx+36*Math.cos(curAng*RAD))},${ex(cy-36*Math.sin(curAng*RAD))}" fill="none" stroke="#fbbf24" stroke-width="2"/><text x="${cx+40}" y="${cy-6}" style="fill:#fbbf24;font-size:13px;font-weight:700">${curAng}°</text><text x="8" y="16" style="fill:#fff;font-size:12px;font-weight:700">${PR.n} – ${mname}</text><text x="8" y="30" style="fill:#e6edf7;font-size:10.5px">${PR.unk?"Mål ikke bekræftet. ":"Skålen er "+(PR.w/10).toFixed(0)+" cm bred. "}${PR.fixed?"Fast retning (kan ikke hældes). ":""}Hvid kegle = synsfelt (${fov}°). Træk for at hælde.</text><text x="292" y="196" text-anchor="end" style="fill:#fff;font-size:10px">Tegning – ikke et foto</text></svg>`})();
+  const spec=`<div class="box" style="margin-top:0"><b>Montering – tal til installatøren</b><table><tr><td>Placering (bredde, længde)</td><td>${obs.lat.toFixed(5)}, ${obs.lon.toFixed(5)}</td></tr><tr><td>Retning (kompas, hvor skålen vender hen)</td><td>${isFlat?"ingen – peger lige op":curZ+"° ("+SECD[curZ/45]+")"}</td></tr><tr><td>Vinkel over horisonten</td><td>${curAng}°</td></tr><tr><td>Hældning fra vandret</td><td>${90-curAng}°</td></tr><tr><td>Brugbar andel af døgnets passager</td><td>${pct(cur?cur.s:0)}%</td></tr></table></div>`;
+  const comp=`<svg data-drag="c" viewBox="0 0 200 200" width="100%" style="touch-action:none;cursor:grab;display:block;max-width:260px;margin:6px auto;background:#0a1424;border-radius:10px"><circle cx="100" cy="100" r="78" fill="none" stroke="#2f405f"/><circle cx="100" cy="100" r="40" fill="none" stroke="#22304a"/>${[["N",0],["Ø",90],["S",180],["V",270]].map(([l,a])=>`<text x="${100+92*Math.sin(a*RAD)}" y="${104-92*Math.cos(a*RAD)}" text-anchor="middle" style="fill:#e6edf7;font-size:13px;font-weight:700">${l}</text>`).join("")}<g transform="translate(100 100) rotate(${isFlat?0:curZ})"><rect x="-14" y="-23" width="28" height="46" rx="5" fill="${isFlat?"#38bdf8":"#1f2937"}" stroke="#f8fafc" stroke-width="3"/>${isFlat?"":`<line x1="0" y1="-23" x2="0" y2="-74" stroke="#38bdf8" stroke-width="3"/><path d="M-8,-68L0,-82L8,-68Z" fill="#38bdf8"/>`}</g><text x="100" y="196" text-anchor="middle" style="fill:#fbbf24;font-size:12px;font-weight:700">${isFlat?"Peger lige op":"Vender mod "+SECD[curZ/45]+" ("+curZ+"°)"}</text></svg>`;
+  const steps=`<div class="box"><b>Sådan monterer du</b><ol style="margin:6px 0 0 18px;padding:0"><li>Find stedet: ${obs.lat.toFixed(5)}, ${obs.lon.toFixed(5)}.</li><li>${isFlat?"Montér skålen vandret, så den peger lige op.":`Drej skålens forside mod <b>${SECD[curZ/45]}</b> (kompas ${curZ}°) – brug en kompas-app på telefonen.`}</li><li>${isFlat?"Ingen hældning.":`Hæld skålen så den peger <b>${curAng}° over horisonten</b> (${90-curAng}° fra vandret).`}</li><li>Hold hele synsfeltet (${fov}°) frit for træer, tag og bygninger. Tjek med Starlink-appens forhindringstjek.</li></ol></div>`;
+  document.getElementById("inst").innerHTML=recBox+`<div class="vd ${cls}" style="margin-top:6px">${cls==="g"?"✔ ":""}${vd} – ${pct(cur?cur.s:0)}% brugbar</div><div style="color:var(--mut);font-size:11.5px;margin:2px 0">${cls==="g"?"Grøn: den her montering er god. Brug den.":"Ikke grøn endnu: drej og hæld skålen i Placering-fanen, eller tryk en linje i listen, indtil den bliver grøn."}</div><div class="ctl" style="margin:4px 0"><button onclick="nudge(-45,0)">⟲ Drej 45°</button><button onclick="nudge(45,0)">Drej 45° ⟳</button><button onclick="nudge(0,1)">Hæld mere</button><button onclick="nudge(0,-1)">Hæld mindre</button></div><div class="box" style="margin-top:6px"><b>Montering</b> <span style="color:var(--mut)">– træk i tegningerne: kompasset drejer, den store tegning hælder</span></div>`+real+side+comp+spec+steps+`<div class="box"><b>Bekræft på stedet</b><label style="display:block;margin:6px 0"><input type="checkbox" ${ck.sky?"checked":""} onchange="ck.sky=this.checked;ckShow()"> Jeg har kigget mod ${isFlat?"himlen":SECD[curZ/45]}: himlen er fri ned til ${Math.max(25,0)}° over horisonten (ingen træer/bygninger i synsfeltet)</label><label style="display:block;margin:6px 0"><input type="checkbox" ${ck.ang?"checked":""} onchange="ck.ang=this.checked;ckShow()"> Jeg har målt skålens vinkel: ${curAng}° over horisonten (${90-curAng}° fra vandret)</label><div id="ckres" style="font-weight:700"></div><div style="color:var(--mut);font-size:11.5px;margin-top:4px">Beregningen bruger satellitternes baner lige nu (24 timer). Starlink flytter og tilføjer satellitter over måneder, så tallet er et øjebliksbillede – ikke en garanti for måneder frem. Retningen (fx syd) og et frit syn mod himlen holder normalt bedst; tjek igen om nogle måneder.</div><button style="margin-top:6px" onclick="moveAway()">Himlen er ikke fri – find et andet sted</button></div>`;ckShow();
+  document.getElementById("pres").innerHTML=h;
+}
+const ck={sky:false,ang:false};
+function ckShow(){const r=document.getElementById("ckres");if(!r)return;r.innerHTML=ck.sky&&ck.ang?'<span style="color:#22c55e">✔ Bekræftet – klar til at fastgøre skålen.</span>':'<span style="color:#fbbf24">Afkryds begge, når du har tjekket på stedet.</span>'}
+function moveAway(){ck.sky=false;ck.ang=false;tab(1);document.getElementById("foot").textContent="Tryk et nyt sted på kortet (eller flyt nålen). Kontrollen starter forfra.";}
+const PM=[{n:"Starlink Mini",fov:110,w:298.5,t:38.5,m:[["pole","Rørmontering (pipe adapter)"],["stand","Kickstand"],["flat","Flad montering (flat mount)"]]},{n:"Starlink Standard",fov:110,w:594,t:39.7,m:[["stand","Kickstand"]]},{n:"Starlink High Performance",fov:140,w:575,t:41,unk:true,m:[["pole","Stang (ikke bekræftet)"]]},{n:"Starlink Flat High Performance",fov:140,w:575,t:41,fixed:true,m:[["wedge","Kilemontering (wedge mount)"]]}];
+function curProd(){return PM[+document.getElementById("prod").value||0]}
+const PR0=curProd;
+function setProd(){const p=curProd(),m=document.getElementById("mnt"),t=document.getElementById("tilt");document.getElementById("fov").value=p.fov;m.innerHTML=p.m.map((x,i)=>`<option value="${x[0]}">${x[1]}</option>`).join("");if(p.fixed){t.value="90"}[...t.options].forEach(o=>o.disabled=!!p.fixed&&o.value!=="90")}
+function snapTo(sel,v){const o=[...sel.options].filter(x=>!x.disabled).map(x=>+x.value);sel.value=String(o.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a))}
+// drag på tegningerne: kompas = drej, sidebillede = hæld
+(function(){const inst=document.getElementById("inst");let mode=null,svg=null;
+const ang=(e,r)=>{const x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);return(Math.atan2(x,-y)*180/Math.PI+360)%360};
+function move(e){if(!mode||!svg)return;const r=svg.getBoundingClientRect();
+ if(mode==="c"){snapTo(document.getElementById("taz"),ang(e,r))}
+ else{const cx=r.left+r.width*(+svg.dataset.cx/+svg.dataset.w),cy=r.top+r.height*(+svg.dataset.cy/+svg.dataset.h);let a=Math.atan2(cy-e.clientY,Math.abs(e.clientX-cx))*180/Math.PI;a=Math.max(30,Math.min(90,a));snapTo(document.getElementById("tilt"),a)}
+ showPlace()}
+inst.addEventListener("pointerdown",e=>{const s=e.target.closest("svg[data-drag]");if(!s)return;mode=s.dataset.drag;svg=s;e.preventDefault();move(e)});
+window.addEventListener("pointermove",e=>{if(mode&&e.buttons)move(e)});
+window.addEventListener("pointerup",()=>{mode=null});})();
+function nudge(dz,da){const z=document.getElementById("taz"),t=document.getElementById("tilt");if(dz)z.value=String((((+z.value+dz)%360)+360)%360);if(da){const o=[90,75,60,45,30],i=Math.max(0,Math.min(4,o.indexOf(+t.value)+da));t.value=String(o[i])}showPlace()}
+function applyRec(a,z){document.getElementById("tilt").value=String(a);document.getElementById("taz").value=String(z);showPlace()}
+function tab(k){const m={place:1,inst:3,live:2};for(const id in m)document.getElementById(id).style.display=m[id]===k?"block":"none";const b={tb1:1,tb3:3,tb2:2};for(const id in b)document.getElementById(id).className=b[id]===k?"on":""}
+document.getElementById("tb1").onclick=()=>tab(1);setProd();document.getElementById("tb3").onclick=()=>tab(3);document.getElementById("tb2").onclick=()=>tab(2);
+let dishM=null;
+
+function pick(lat,lon,label){ck.sky=false;ck.ang=false;obs={lat,lon,label:label||""};meM.setLatLng([lat,lon]);if(dishM){map.removeLayer(dishM);dishM=null}if(sats.length){render();startCalc()}}
 map.on("click",e=>pick(e.latlng.lat,e.latlng.lng,""));
 async function find(){
   const v=document.getElementById("q").value.trim();if(!v)return;
@@ -133,8 +278,8 @@ fetch("starlink.tle?x="+Date.now()).then(r=>{if(!r.ok)throw 0;return r.text()}).
   sats=parseTLE(t);if(!sats.length)throw 0;
   const ep=sats.map(s=>epochDate(s.r).getTime()).sort((a,b)=>a-b),med=new Date(ep[ep.length>>1]),age=(Date.now()-med)/36e5;
   document.getElementById("foot").innerHTML=`${sats.length} satellitter · banedata fra ca. ${med.toLocaleString("da-DK")} (${age.toFixed(0)} t gammel)`+(age>72?' <span class="warn">– forældet, positionerne kan være upræcise</span>':"");
-  render();setInterval(render,3000);
-}).catch(()=>{document.getElementById("foot").textContent="Banedata kunne ikke hentes.";document.getElementById("out").innerHTML='<div class="box warn">Banedata er ikke tilgængelige lige nu.</div>'});
+  render();startCalc();setInterval(render,3000);
+}).catch(()=>{document.getElementById("foot").textContent="Banedata kunne ikke hentes.";document.getElementById("live").innerHTML='<div class="box warn">Banedata er ikke tilgængelige lige nu.</div>'});
 </script>
 </body>
 </html>
