@@ -137,6 +137,7 @@ function startCalc(){
   const id=++calcId;track=null;
   const bar=document.getElementById("pbar"),msg=document.getElementById("pcalc");
   document.getElementById("pres").innerHTML="";bar.style.width="0";msg.textContent="Beregner døgnet…";
+  document.getElementById("inst").innerHTML=`<div class="box" style="margin-top:6px"><b>Beregner satellitternes baner for dit sted…</b><div style="color:var(--mut);font-size:12px;margin:4px 0">Det tager ca. 20–30 sekunder. Siden er ikke gået i stå.</div><div class="prog"><i id="ibar"></i></div></div>`;
   const og={latitude:obs.lat*RAD,longitude:obs.lon*RAD,height:0.02},t0=Date.now(),pts=[],ok=sats.filter(s=>!/\[DTC\]/.test(s.n));
   let k=0;
   (function chunk(){
@@ -150,7 +151,7 @@ function startCalc(){
         if(e>=10)pts.push(a.azimuth*DEG,e,k);
       }
     }
-    bar.style.width=(100*k/STEPS)+"%";
+    bar.style.width=(100*k/STEPS)+"%";const ib=document.getElementById("ibar");if(ib)ib.style.width=(100*k/STEPS)+"%";
     if(k<STEPS)setTimeout(chunk,0);else{track={pts};bar.style.width="0";msg.textContent="";showPlace()}
   })();
 }
@@ -227,7 +228,8 @@ function showPlace(){
   const spec=`<div class="box" style="margin-top:0"><b>Montering – tal til installatøren</b><table><tr><td>Placering (bredde, længde)</td><td>${obs.lat.toFixed(5)}, ${obs.lon.toFixed(5)}</td></tr><tr><td>Retning (kompas, hvor skålen vender hen)</td><td>${isFlat?"ingen – peger lige op":curZ+"° ("+SECD[curZ/45]+")"}</td></tr><tr><td>Vinkel over horisonten</td><td>${curAng}°</td></tr><tr><td>Hældning fra vandret</td><td>${90-curAng}°</td></tr><tr><td>Brugbar andel af døgnets passager</td><td>${pct(cur?cur.s:0)}%</td></tr></table></div>`;
   const comp=`<svg data-drag="c" viewBox="0 0 200 200" width="100%" style="touch-action:none;cursor:grab;display:block;max-width:260px;margin:6px auto;background:#0a1424;border-radius:10px"><circle cx="100" cy="100" r="78" fill="none" stroke="#2f405f"/><circle cx="100" cy="100" r="40" fill="none" stroke="#22304a"/>${[["N",0],["Ø",90],["S",180],["V",270]].map(([l,a])=>`<text x="${100+92*Math.sin(a*RAD)}" y="${104-92*Math.cos(a*RAD)}" text-anchor="middle" style="fill:#e6edf7;font-size:13px;font-weight:700">${l}</text>`).join("")}<g transform="translate(100 100) rotate(${isFlat?0:curZ})"><rect x="-14" y="-23" width="28" height="46" rx="5" fill="${isFlat?"#38bdf8":"#1f2937"}" stroke="#f8fafc" stroke-width="3"/>${isFlat?"":`<line x1="0" y1="-23" x2="0" y2="-74" stroke="#38bdf8" stroke-width="3"/><path d="M-8,-68L0,-82L8,-68Z" fill="#38bdf8"/>`}</g><text x="100" y="196" text-anchor="middle" style="fill:#fbbf24;font-size:12px;font-weight:700">${isFlat?"Peger lige op":"Vender mod "+SECD[curZ/45]+" ("+curZ+"°)"}</text></svg>`;
   const steps=`<div class="box"><b>Sådan monterer du</b><ol style="margin:6px 0 0 18px;padding:0"><li>Find stedet: ${obs.lat.toFixed(5)}, ${obs.lon.toFixed(5)}.</li><li>${isFlat?"Montér skålen vandret, så den peger lige op.":`Drej skålens forside mod <b>${SECD[curZ/45]}</b> (kompas ${curZ}°) – brug en kompas-app på telefonen.`}</li><li>${isFlat?"Ingen hældning.":`Hæld skålen så den peger <b>${curAng}° over horisonten</b> (${90-curAng}° fra vandret).`}</li><li>Hold hele synsfeltet (${fov}°) frit for træer, tag og bygninger. Tjek med Starlink-appens forhindringstjek.</li></ol></div>`;
-  document.getElementById("inst").innerHTML=recBox+`<div class="vd ${cls}" style="margin-top:6px">${cls==="g"?"✔ ":""}${vd} – ${pct(cur?cur.s:0)}% brugbar</div><div style="color:var(--mut);font-size:11.5px;margin:2px 0">${cls==="g"?"Grøn: den her montering er god. Brug den.":"Ikke grøn endnu: drej og hæld skålen i Placering-fanen, eller tryk en linje i listen, indtil den bliver grøn."}</div><div class="ctl" style="margin:4px 0"><button onclick="nudge(-45,0)">⟲ Drej 45°</button><button onclick="nudge(45,0)">Drej 45° ⟳</button><button onclick="nudge(0,1)">Hæld mere</button><button onclick="nudge(0,-1)">Hæld mindre</button></div><div class="box" style="margin-top:6px"><b>Montering</b> <span style="color:var(--mut)">– træk i tegningerne: kompasset drejer, den store tegning hælder</span></div>`+real+side+comp+spec+steps+`<div class="box"><b>Bekræft på stedet</b><label style="display:block;margin:6px 0"><input type="checkbox" ${ck.sky?"checked":""} onchange="ck.sky=this.checked;ckShow()"> Jeg har kigget mod ${isFlat?"himlen":SECD[curZ/45]}: himlen er fri ned til ${Math.max(25,0)}° over horisonten (ingen træer/bygninger i synsfeltet)</label><label style="display:block;margin:6px 0"><input type="checkbox" ${ck.ang?"checked":""} onchange="ck.ang=this.checked;ckShow()"> Jeg har målt skålens vinkel: ${curAng}° over horisonten (${90-curAng}° fra vandret)</label><div id="ckres" style="font-weight:700"></div><div style="color:var(--mut);font-size:11.5px;margin-top:4px">Beregningen bruger satellitternes baner lige nu (24 timer). Starlink flytter og tilføjer satellitter over måneder, så tallet er et øjebliksbillede – ikke en garanti for måneder frem. Retningen (fx syd) og et frit syn mod himlen holder normalt bedst; tjek igen om nogle måneder.</div><button style="margin-top:6px" onclick="moveAway()">Himlen er ikke fri – find et andet sted</button></div>`;ckShow();
+  const sigNow=curAng+"/"+curZ+"/"+obs.lat+"/"+obs.lon;if(ck.sig!==sigNow){ck.sky=false;ck.ang=false;ck.sig=sigNow}
+  document.getElementById("inst").innerHTML=recBox+aidHTML()+`<div class="vd ${cls}" style="margin-top:6px">${cls==="g"?"✔ ":""}${vd} – ${pct(cur?cur.s:0)}% brugbar</div><div style="color:var(--mut);font-size:11.5px;margin:2px 0">${cls==="g"?"Grøn: den her montering er god. Brug den.":"Ikke grøn endnu: træk i tegningerne nedenfor (eller tryk 'Brug anbefalingen') og find et sted, hvor banneret bliver grønt."}</div><div class="ctl" style="margin:4px 0"><button onclick="nudge(-45,0)">⟲ Drej 45°</button><button onclick="nudge(45,0)">Drej 45° ⟳</button><button onclick="nudge(0,1)">Hæld mere</button><button onclick="nudge(0,-1)">Hæld mindre</button></div><div class="box" style="margin-top:6px"><b>Montering</b> <span style="color:var(--mut)">– træk i tegningerne: kompasset drejer, den store tegning hælder</span></div>`+real+side+comp+spec+steps+`<div class="box"><b>Bekræft på stedet</b><label style="display:block;margin:6px 0"><input type="checkbox" ${ck.sky?"checked":""} onchange="ck.sky=this.checked;ckShow()"> Jeg har kigget mod ${isFlat?"himlen":SECD[curZ/45]}: himlen er fri ned til ${Math.max(25,0)}° over horisonten (ingen træer/bygninger i synsfeltet)</label><label style="display:block;margin:6px 0"><input type="checkbox" id="ckang" ${ck.ang?"checked":""} onchange="ck.ang=this.checked;ckShow()"> Jeg har målt skålens vinkel: ${curAng}° over horisonten (${90-curAng}° fra vandret)</label><div id="ckres" style="font-weight:700"></div><div style="color:var(--mut);font-size:11.5px;margin-top:4px">Beregningen bruger satellitternes baner lige nu (24 timer). Starlink flytter og tilføjer satellitter over måneder, så tallet er et øjebliksbillede – ikke en garanti for måneder frem. Retningen (fx syd) og et frit syn mod himlen holder normalt bedst; tjek igen om nogle måneder.</div><button style="margin-top:6px" onclick="moveAway()">Himlen er ikke fri – find et andet sted</button></div>`;ckShow();aidRender();
   document.getElementById("pres").innerHTML=h;
 }
 const ck={sky:false,ang:false};
@@ -248,6 +250,48 @@ function move(e){if(!mode||!svg)return;const r=svg.getBoundingClientRect();
 inst.addEventListener("pointerdown",e=>{const s=e.target.closest("svg[data-drag]");if(!s)return;mode=s.dataset.drag;svg=s;e.preventDefault();move(e)});
 window.addEventListener("pointermove",e=>{if(mode&&e.buttons)move(e)});
 window.addEventListener("pointerup",()=>{mode=null});})();
+// Telefon som kompas og vinkelmåler: telefonen lægges fladt på skålens forside, med toppen pegende NED ad skråningen (den vej skålen vender)
+const aid={on:false,h:null,t:null,okSince:0,err:""};
+function aidStart(){
+  const go=()=>{aid.on=true;aid.err="";window.addEventListener("deviceorientationabsolute",onOri,true);window.addEventListener("deviceorientation",onOri,true);setTimeout(()=>{if(aid.t===null){aid.err="Telefonen sender ingen sensordata. Brug en telefon, og tillad adgang til bevægelse og retning.";aidRender()}},2500);aidRender()};
+  if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){DeviceOrientationEvent.requestPermission().then(r=>{if(r==="granted")go();else{aid.err="Adgang til sensorerne blev afvist.";aidRender()}}).catch(()=>{aid.err="Kunne ikke få adgang til sensorerne.";aidRender()})}else go()}
+function aidStop(){aid.on=false;aid.h=null;aid.t=null;aid.okSince=0;window.removeEventListener("deviceorientationabsolute",onOri,true);window.removeEventListener("deviceorientation",onOri,true);aidRender()}
+function onOri(e){
+  if(e.beta==null||e.gamma==null)return;
+  let h=null;
+  if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;
+  else if(e.absolute===true&&e.alpha!=null)h=(360-e.alpha)%360;
+  else if(e.type==="deviceorientationabsolute"&&e.alpha!=null)h=(360-e.alpha)%360;
+  const b=e.beta*RAD,g=e.gamma*RAD,t=Math.acos(Math.max(-1,Math.min(1,Math.cos(b)*Math.cos(g))))*DEG;
+  aid.t=aid.t===null?t:aid.t+.3*(t-aid.t);
+  if(h!==null){if(aid.h===null)aid.h=h;else{const d=((h-aid.h+540)%360)-180;aid.h=(aid.h+.3*d+360)%360}}
+  aidRender()}
+function aidState(){
+  const flat=curAngNow()===90,tt=90-curAngNow(),tz=+document.getElementById("taz").value||0;
+  const dt=aid.t===null?null:aid.t-tt,dh=(flat||aid.h===null)?null:((tz-aid.h+540)%360)-180;
+  const okT=dt!==null&&Math.abs(dt)<=5,okH=flat?true:(dh!==null&&Math.abs(dh)<=10);
+  return{flat,tt,tz,dt,dh,okT,okH,noHead:!flat&&aid.h===null&&aid.t!==null}}
+function curAngNow(){return Math.max(30,Math.min(90,+document.getElementById("tilt").value||90))}
+function aidHTML(){
+  const intro=`<b>Mål med telefonen</b><div style="color:var(--mut);font-size:12px;margin:3px 0">Lad telefonen vise, om skålen peger rigtigt. Læg telefonen <b>fladt på skålens forside</b>, med telefonens <b>top pegende ned ad skråningen</b> (den vej skålen vender).</div>`;
+  if(!aid.on)return`<div class="box" id="aidbox" style="margin-top:6px">${intro}<button onclick="aidStart()">Start kompas og vinkel</button>${aid.err?`<div class="warn" style="margin-top:4px">${aid.err}</div>`:""}<div style="color:var(--mut);font-size:11px;margin-top:4px">Virker kun på en telefon med sensorer. Uden telefon: brug en kompas-app og tegningerne nedenfor.</div></div>`;
+  return`<div class="box" id="aidbox" style="margin-top:6px">${intro}<div id="aidlive"></div><button onclick="aidStop()" style="margin-top:6px">Stop</button></div>`}
+function aidRender(){
+  const box=document.getElementById("aidbox");if(!box)return;
+  if(box.querySelector("#aidlive")===null&&aid.on||box.querySelector("#aidlive")&&!aid.on){box.outerHTML=aidHTML();if(aid.on)aidRender();return}
+  const live=document.getElementById("aidlive");if(!live)return;
+  if(aid.err){live.innerHTML=`<div class="warn">${aid.err}</div>`;return}
+  if(aid.t===null){live.textContent="Venter på sensorer…";return}
+  const s=aidState(),row=(ok,txt)=>`<div style="padding:8px 10px;margin:4px 0;border-radius:8px;background:${ok?"#14532d":"#713f12"};font-size:15px;font-weight:700">${ok?"✔ ":""}${txt}</div>`;
+  let h="";
+  if(!s.flat){
+    if(s.noHead)h+=row(false,"Ingen kompas i denne telefon – brug en kompas-app og vend mod "+SECD[s.tz/45]+" ("+s.tz+"°)");
+    else h+=row(s.okH,s.okH?`Retning OK (${aid.h.toFixed(0)}°, mål ${s.tz}°)`:`Drej ${Math.abs(s.dh).toFixed(0)}° mod ${s.dh>0?"højre":"venstre"} (nu ${aid.h.toFixed(0)}°, mål ${s.tz}°)`)}
+  h+=row(s.okT,s.flat?(s.okT?"Skålen er vandret":`Gør skålen vandret (${aid.t.toFixed(0)}° fra vandret)`):s.okT?`Hældning OK (${aid.t.toFixed(0)}° fra vandret)`:`Hæld ${Math.abs(s.dt).toFixed(0)}° ${s.dt>0?"mindre":"mere"} (nu ${aid.t.toFixed(0)}°, mål ${s.tt}°)`);
+  const all=s.okT&&(s.okH||s.noHead);
+  if(all){if(!aid.okSince)aid.okSince=Date.now();else if(Date.now()-aid.okSince>1500){ck.ang=true;const c=document.getElementById("ckang");if(c)c.checked=true;ckShow();h+=`<div style="color:#22c55e;font-weight:700">Vinkel målt og afkrydset nedenfor.</div>`}}else aid.okSince=0;
+  h+=`<div style="color:var(--mut);font-size:11px">Tolerance: ±10° retning, ±5° hældning (min tommelfingerregel). Kompasset viser magnetisk nord; i Danmark er forskellen til rigtig nord kun få grader. Ikke testet på en rigtig telefon endnu.</div>`;
+  live.innerHTML=h}
 function nudge(dz,da){const z=document.getElementById("taz"),t=document.getElementById("tilt");if(dz)z.value=String((((+z.value+dz)%360)+360)%360);if(da){const o=[90,75,60,45,30],i=Math.max(0,Math.min(4,o.indexOf(+t.value)+da));t.value=String(o[i])}showPlace()}
 function applyRec(a,z){document.getElementById("tilt").value=String(a);document.getElementById("taz").value=String(z);showPlace()}
 function tab(k){const m={place:1,inst:3,live:2};for(const id in m)document.getElementById(id).style.display=m[id]===k?"block":"none";const b={tb1:1,tb3:3,tb2:2};for(const id in b)document.getElementById(id).className=b[id]===k?"on":""}
